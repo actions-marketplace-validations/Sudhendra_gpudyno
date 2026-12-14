@@ -1,0 +1,18 @@
+{
+  "source_path": "/vol/m3_run/json_onpolicy.jsonl",
+  "created_utc": "2026-12-14T13:35:21.886619+00:00",
+  "total_valid_records": 1500,
+  "train_count": 1200,
+  "holdout_count": 300,
+  "holdout_ratio": 0.2,
+  "train_groups": 1000,
+  "holdout_groups": 246,
+  "group_overlap_count": 0,
+  "holdout_sha256": "ca5594a714f2c0c7ce9120dbfcd3f3f43633b660bbb0b446b719de22a521629c",
+  "train_sha256": "bf8c05aab08037725a0bd57530b8542cc3d9fb264168e69a7462343f6fa7d31e",
+  "scaling_slices": {
+    "n_500": 500,
+    "n_1000": 1000,
+    "n_1200_all": 1200
+  }
+}

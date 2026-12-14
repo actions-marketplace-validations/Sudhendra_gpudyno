@@ -1,0 +1,151 @@
+{
+  "schema_version": "gpudyno.jit.dyno_receipt.v1",
+  "created_utc": "2026-12-14T06:45:28.839430+00:00",
+  "verdict": "VERIFIED_SPEEDUP",
+  "verdict_reasons": [
+    "JIT vs Stock: 2.736x (95% CI 2.631x..3.045x)",
+    "Generic B1 vs Stock: 1.691x (95% CI 1.620x..1.819x)",
+    "JIT vs Generic B1: 1.666x (95% CI 1.546x..1.694x)",
+    "Lossless greedy parity (JIT vs Stock): 97.5% (passed=True)",
+    "Accept length: B1=2.5, JIT=3.725"
+  ],
+  "gpu_key": "l40s",
+  "hourly_rate_usd": 1.09,
+  "execution_mode": "sequential_single_gpu_48gb_identical_frozen_holdout",
+  "prompts_evaluated": 40,
+  "holdout": {
+    "path": "/workspace/m1_run/jit_build/holdout.jsonl",
+    "sha256": "bb50fa4de09d1a67d2dd9e38dcfdeb57ab25fbf9daf73aae9a230b9f59cd8429",
+    "integrity_verified": true,
+    "note": "Verified against frozen split_manifest.json (0 group overlap).",
+    "split_manifest_path": "/workspace/m1_run/jit_build/split_manifest.json"
+  },
+  "hardware_normalization": {
+    "factor": 1.0,
+    "drift_pct": 0.0,
+    "stock_grade": null,
+    "compiled_grade": null
+  },
+  "arms": {
+    "stock": {
+      "arm_name": "stock",
+      "endpoint": "http://127.0.0.1:30000",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 3062,
+      "total_wall_s": 66.144,
+      "mean_tok_s": 46.29,
+      "p50_ttft_ms": 50.19,
+      "p95_ttft_ms": 52.0,
+      "p99_ttft_ms": 55.66,
+      "p50_tpot_ms": 21.217,
+      "p95_tpot_ms": 21.233,
+      "p99_tpot_ms": 21.236,
+      "mean_accept_length": 0.0,
+      "spec_accept_rate": 0.0,
+      "prefix_cache_hit_rate": 0.6504,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 6.5405,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": null
+    },
+    "generic_eagle3": {
+      "arm_name": "generic_eagle3",
+      "endpoint": "http://127.0.0.1:30001",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 3062,
+      "total_wall_s": 39.835,
+      "mean_tok_s": 76.87,
+      "p50_ttft_ms": 59.08,
+      "p95_ttft_ms": 60.71,
+      "p99_ttft_ms": 62.46,
+      "p50_tpot_ms": 12.48,
+      "p95_tpot_ms": 15.157,
+      "p99_tpot_ms": 15.995,
+      "mean_accept_length": 2.5,
+      "spec_accept_rate": 0.3,
+      "prefix_cache_hit_rate": 0.6423,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 3.939,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": null
+    },
+    "jit_compiled": {
+      "arm_name": "jit_compiled",
+      "endpoint": "http://127.0.0.1:30002",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 3062,
+      "total_wall_s": 25.948,
+      "mean_tok_s": 118.01,
+      "p50_ttft_ms": 58.88,
+      "p95_ttft_ms": 60.96,
+      "p99_ttft_ms": 62.18,
+      "p50_tpot_ms": 7.559,
+      "p95_tpot_ms": 9.601,
+      "p99_tpot_ms": 11.123,
+      "mean_accept_length": 3.725,
+      "spec_accept_rate": 0.545,
+      "prefix_cache_hit_rate": 0.6423,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 2.5658,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": null
+    }
+  },
+  "lossless_parity": {
+    "jit_compiled_vs_stock": {
+      "prompts_checked": 40,
+      "exact_greedy_match_count": 39,
+      "exact_greedy_match_rate": 0.975,
+      "mean_common_prefix_ratio": 0.9831,
+      "mean_output_len_ratio": 1.0,
+      "finish_reason_match_rate": 1.0,
+      "mean_topk_logprob_kl": null,
+      "max_topk_logprob_kl": null,
+      "passed": true,
+      "failure_reasons": []
+    },
+    "generic_eagle3_vs_stock": {
+      "prompts_checked": 40,
+      "exact_greedy_match_count": 37,
+      "exact_greedy_match_rate": 0.925,
+      "mean_common_prefix_ratio": 0.9794,
+      "mean_output_len_ratio": 1.0,
+      "finish_reason_match_rate": 1.0,
+      "mean_topk_logprob_kl": null,
+      "max_topk_logprob_kl": null,
+      "passed": true,
+      "failure_reasons": []
+    }
+  },
+  "speedup": {
+    "jit_vs_stock": {
+      "n_pairs": 40,
+      "median_speedup_x": 2.7362,
+      "ci95_low_x": 2.6313,
+      "ci95_high_x": 3.0453
+    },
+    "generic_vs_stock": {
+      "n_pairs": 40,
+      "median_speedup_x": 1.6908,
+      "ci95_low_x": 1.62,
+      "ci95_high_x": 1.8187
+    },
+    "jit_vs_generic": {
+      "n_pairs": 40,
+      "median_speedup_x": 1.666,
+      "ci95_low_x": 1.5455,
+      "ci95_high_x": 1.6942
+    }
+  },
+  "integrity": {
+    "canonical_sha256": "8a402558c9ea132350b09bfd26de71d0ade28f82e82de82601b74ca1cbe99b37",
+    "signing_mode": "ed25519",
+    "ed25519_signature_b64": "dU+UpvgTYC4jQ32htgUErgy1t99zGtiK3krmmCJ03YCDw+wEEqgAO1WqU3LExRRxTcB72Wbl4B9p7UNA2TzbAg==",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAj0YLbMZX8DBsUQUFGcjkLjPYutKTUhr3Zb1fF0PvZQM=\n-----END PUBLIC KEY-----\n",
+    "public_key_fingerprint": "cfb47b1739929adc",
+    "signer_id": "gpudyno-milestone1-l40s"
+  }
+}

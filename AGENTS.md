@@ -30,7 +30,7 @@ Best when you want instant tool access without installing Python packages:
     }
   }
   ```
-  Note: Over remote HTTP MCP, pass inline source via `code` (not local server `file_path`).
+  Note: For security isolation, the public remote HTTP MCP endpoint only runs curated presets, static AST analysis (`ast_only: true`), and analytical/sizing/certifier tools (no arbitrary remote Python execution). Use Option B (local stdio MCP) to trace arbitrary local files in your workspace.
 
 ### Option B: Local Stdio MCP (Reads Workspace Files Directly)
 Best when tracing local files in the user's repo:
@@ -62,7 +62,7 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - uses: Sudhendra/gpudyno@v0.4.0
+      - uses: Sudhendra/gpudyno@v0.4.1
         with:
           target-file: path/to/model.py
           dtype: bf16
@@ -93,7 +93,7 @@ jobs:
 4. **Always run `dryrun_script` (or `gpudyno wrap`) before launching a cloud GPU job** so shape mismatches, dtype bugs, and OOMs are caught on CPU for `$0`.
 
 ## Calibration & Provenance
-All 5 GPUs ship with signed bare-metal RunPod receipts in `data/real_<sku>_runpod.json`:
+All 5 GPUs ship with SHA-256 integrity-checked bare-metal RunPod receipts in `data/real_<sku>_runpod.json`:
 - **H200 SXM (141GB):** Blind validated (`5.03%` MAPE, `3.74%` median APE, `tau=0.974`, held-out Llama-3 8B `-0.9%` fused / `-2.5%` unfused)
 - **H100 SXM5 (80GB):** Bare-metal calibrated (`7.71%` MAPE, `3.99%` median APE, `tau=0.923`, held-out Llama-3 8B `+1.1%` / `-0.2%`)
 - **A100 SXM4 (80GB):** Bare-metal calibrated (`8.10%` MAPE, `5.67%` median APE, `tau=1.000`, held-out Llama-3 8B `+0.7%` / `-9.4%`)

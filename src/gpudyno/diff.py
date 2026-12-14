@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .dryrun import DryRunReport, dryrun_file
-from .hardware import DEFAULT_HOURLY_RATES, H200_SXM, H200Spec
+from .hardware import H200_SXM, H200Spec, default_rate_for, spec_key_for
 from .sol import SolHeadroomReport, analyze_sol_headroom
 
 PR_COMMENT_MARKER = "<!-- gpudyno-pr-gate -->"
@@ -86,18 +86,25 @@ class DiffReport:
     gate_passed: bool = True
     exit_code: int = 0
     failure_reasons: list[str] = field(default_factory=list)
+    target_hbm_gb: float = 141.0
+    target_gpu_key: str = "h200"
+    evidence_level: str = "faketensor"
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "gpu": self.gpu_name,
+            "gpu_key": self.target_gpu_key,
+            "evidence_level": self.evidence_level,
             "before": {
                 "file": Path(self.before.file_path).name,
                 "path": self.before.file_path,
                 "status": self.before.status,
                 "trace_mode": self.before.trace_mode,
                 "us": round(self.before.total_us, 2),
+                "uncertainty_band_us": [round(self.before.ci_low_us, 2), round(self.before.ci_high_us, 2)],
                 "ci_95_us": [round(self.before.ci_low_us, 2), round(self.before.ci_high_us, 2)],
                 "vram_gb": round(self.before.vram_gb, 3),
+                "fits_target": self.before.fits_target,
                 "fits_h200": self.before.fits_h200,
                 "fits_h100": self.before.fits_h100,
                 "sol_pct": round(self.before_sol.overall_sol_pct, 1),
@@ -115,8 +122,10 @@ class DiffReport:
                 "status": self.after.status,
                 "trace_mode": self.after.trace_mode,
                 "us": round(self.after.total_us, 2),
+                "uncertainty_band_us": [round(self.after.ci_low_us, 2), round(self.after.ci_high_us, 2)],
                 "ci_95_us": [round(self.after.ci_low_us, 2), round(self.after.ci_high_us, 2)],
                 "vram_gb": round(self.after.vram_gb, 3),
+                "fits_target": self.after.fits_target,
                 "fits_h200": self.after.fits_h200,
                 "fits_h100": self.after.fits_h100,
                 "sol_pct": round(self.after_sol.overall_sol_pct, 1),
@@ -180,7 +189,8 @@ def diff_files(
     hw: H200Spec = H200_SXM,
 ) -> DiffReport:
     """Compare two candidate files on CPU and evaluate regression gates."""
-    rate = hourly_rate_usd if hourly_rate_usd is not None else DEFAULT_HOURLY_RATES["h200"]
+    gpu_key = spec_key_for(hw)
+    rate = hourly_rate_usd if hourly_rate_usd is not None else default_rate_for(hw)
     policy = gate_policy or GatePolicy()
 
     ra = dryrun_file(
@@ -197,11 +207,16 @@ def diff_files(
     noise_pct = hw.abstention_threshold * 100.0
     vram_delta_gb = rb.vram_gb - ra.vram_gb
     vram_delta_pct = (vram_delta_gb / max(ra.vram_gb, 1e-6)) * 100.0 if ra.vram_gb > 0 else 0.0
-    oom_reg = ra.fits_h200 and not rb.fits_h200
-    oom_fixed = (not ra.fits_h200) and rb.fits_h200
+    oom_reg = ra.fits_target and not rb.fits_target
+    oom_fixed = (not ra.fits_target) and rb.fits_target
     f_before = len(ra.fusion_opportunities)
     f_after = len(rb.fusion_opportunities)
     f_saved_delta = sum(f.saved_us for f in rb.fusion_opportunities) - sum(f.saved_us for f in ra.fusion_opportunities)
+    ev_level = (
+        "static_estimate"
+        if (ra.status == "STATIC_ESTIMATE" or rb.status == "STATIC_ESTIMATE")
+        else rb.evidence_level
+    )
 
     failure_reasons: list[str] = []
 
@@ -249,6 +264,9 @@ def diff_files(
             gate_passed=len(failure_reasons) == 0,
             exit_code=exit_code,
             failure_reasons=failure_reasons,
+            target_hbm_gb=hw.hbm_capacity_gb,
+            target_gpu_key=gpu_key,
+            evidence_level=ev_level,
         )
 
     delta_us = rb.total_us - ra.total_us
@@ -260,7 +278,9 @@ def diff_files(
     speedup = (ra.total_us / max(rb.total_us, 1e-6)) if rb.total_us > 0 else 1.0
     within_noise = sym_rel < hw.abstention_threshold
 
-    if oom_reg:
+    if ev_level == "static_estimate":
+        verdict = "STATIC_ESTIMATE_ONLY"
+    elif oom_reg:
         verdict = "OOM_REGRESSION"
     elif within_noise:
         verdict = "ABSTAIN"
@@ -276,11 +296,19 @@ def diff_files(
     annual_delta = annual_fleet_base * rel_cost_change
 
     # Evaluate CI gate rules
-    if policy.fail_on_oom and not rb.fits_h200:
+    if ev_level == "static_estimate" and policy.is_enforced():
+        failure_reasons.append(
+            "Runtime validation did not execute (AST fallback only; install PyTorch to run FakeTensor gate)."
+        )
+    if policy.fail_on_oom and not rb.fits_target:
         failure_reasons.append(
             f"Candidate exceeds {hw.name} VRAM cap ({rb.vram_gb:.2f} GB > {hw.hbm_capacity_gb * 0.94:.1f} GB safe limit)."
         )
-    if policy.max_latency_regression_pct is not None and delta_pct > policy.max_latency_regression_pct:
+    if (
+        policy.max_latency_regression_pct is not None
+        and not within_noise
+        and delta_pct > policy.max_latency_regression_pct
+    ):
         failure_reasons.append(
             f"Predicted latency regressed by +{delta_pct:.2f}% (threshold: +{policy.max_latency_regression_pct:.1f}%)."
         )
@@ -329,6 +357,9 @@ def diff_files(
         gate_passed=gate_passed,
         exit_code=exit_code,
         failure_reasons=failure_reasons,
+        target_hbm_gb=hw.hbm_capacity_gb,
+        target_gpu_key=gpu_key,
+        evidence_level=ev_level,
     )
 
 
@@ -336,15 +367,18 @@ def render_pr_markdown(rep: DiffReport, title: str | None = None) -> str:
     """Render a clean, sticky GitHub PR comment summarizing the gpudyno diff & gate verdict."""
     before_name = Path(rep.before.file_path).name
     after_name = Path(rep.after.file_path).name
+    gpu_tag = rep.target_gpu_key.upper()
 
     if rep.verdict == "CRASH_DETECTED":
         status_line = "FAIL (Runtime crash detected on CPU)"
+    elif rep.verdict == "STATIC_ESTIMATE_ONLY":
+        status_line = "FAIL (Incomplete: AST static scan only; install PyTorch)" if not rep.gate_passed else "WARN (Static AST estimate only; PyTorch not executed)"
     elif not rep.gate_passed:
         status_line = "FAIL (CI regression gate breached)"
     elif rep.oom_regression:
-        status_line = "WARN (H200 OOM regression detected)"
+        status_line = f"WARN ({gpu_tag} OOM regression detected)"
     elif rep.within_noise_floor:
-        status_line = f"PASS (Within {rep.noise_floor_pct:.0f}% H200 noise floor)"
+        status_line = f"PASS (Within {rep.noise_floor_pct:.0f}% {gpu_tag} noise floor)"
     elif rep.delta_pct < 0:
         status_line = f"PASS (Predicted {abs(rep.delta_pct):.1f}% faster / {rep.speedup:.2f}x speedup)"
     else:
@@ -367,18 +401,18 @@ def render_pr_markdown(rep: DiffReport, title: str | None = None) -> str:
         lines.append("")
         return "\n".join(lines)
 
-    fit_a = "FITS" if rep.before.fits_h200 else "OOM"
-    fit_b = "FITS" if rep.after.fits_h200 else "OOM"
+    fit_a = "FITS" if rep.before.fits_target else "OOM"
+    fit_b = "FITS" if rep.after.fits_target else "OOM"
     lines.extend(
         [
             "| Metric | Baseline | Candidate | Delta |",
             "| :--- | ---: | ---: | ---: |",
             f"| **Predicted Step Latency** | {rep.before.total_us:,.1f} us | {rep.after.total_us:,.1f} us | {rep.delta_us:+,.1f} us ({rep.delta_pct:+.1f}%) |",
-            f"| **95% Confidence Interval** | {rep.before.ci_low_us:,.1f} .. {rep.before.ci_high_us:,.1f} us | {rep.after.ci_low_us:,.1f} .. {rep.after.ci_high_us:,.1f} us | {rep.speedup:.2f}x |",
-            f"| **Peak VRAM (H200 141 GB)** | {rep.before.vram_gb:.2f} GB ({fit_a}) | {rep.after.vram_gb:.2f} GB ({fit_b}) | {rep.vram_delta_gb:+.2f} GB ({rep.vram_delta_pct:+.1f}%) |",
+            f"| **Est. Uncertainty Range** | {rep.before.ci_low_us:,.1f} .. {rep.before.ci_high_us:,.1f} us | {rep.after.ci_low_us:,.1f} .. {rep.after.ci_high_us:,.1f} us | {rep.speedup:.2f}x |",
+            f"| **Peak VRAM ({gpu_tag} {rep.target_hbm_gb:.0f} GB)** | {rep.before.vram_gb:.2f} GB ({fit_a}) | {rep.after.vram_gb:.2f} GB ({fit_b}) | {rep.vram_delta_gb:+.2f} GB ({rep.vram_delta_pct:+.1f}%) |",
             f"| **Speed-of-Light (SOL) Eff.** | {rep.before_sol.overall_sol_pct:.1f}% | {rep.after_sol.overall_sol_pct:.1f}% | {rep.sol_delta_pct:+.1f} pp |",
             f"| **Unfused Op Chains** | {rep.fusion_chains_before} | {rep.fusion_chains_after} | {rep.fusion_chains_after - rep.fusion_chains_before:+d} |",
-            f"| **Est. {rep.fleet_gpus}x H200 Monthly Delta** | base (${rep.hourly_rate_usd:.2f}/hr, {rep.duty_cycle*100:.0f}% duty) | - | {rep.monthly_fleet_delta_usd:+,.0f} USD/mo |",
+            f"| **Est. {rep.fleet_gpus}x {gpu_tag} Monthly Delta** | base (${rep.hourly_rate_usd:.2f}/hr, {rep.duty_cycle*100:.0f}% duty) | - | {rep.monthly_fleet_delta_usd:+,.0f} USD/mo |",
             "",
         ]
     )

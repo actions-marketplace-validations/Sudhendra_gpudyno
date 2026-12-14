@@ -45,7 +45,14 @@ dependencies = [
 
 [project.optional-dependencies]
 trace = ["torch>=2.4"]
-dev = ["pytest>=8", "build>=1.2", "twine>=5.0"]
+jit = [
+    "torch>=2.4",
+    "safetensors>=0.4.5",
+    "transformers>=4.45",
+    "huggingface_hub>=0.26",
+    "cryptography>=42.0",
+]
+dev = ["pytest>=8", "build>=1.2", "twine>=5.0", "pyyaml>=6.0"]
 
 [project.urls]
 Homepage = "https://gpudyno.dev"

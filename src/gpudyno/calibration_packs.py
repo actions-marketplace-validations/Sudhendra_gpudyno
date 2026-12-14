@@ -163,6 +163,7 @@ def summarize_receipt_as_pack(receipt_path: Path | str, gpu_key: str = "h200") -
         "gpu_name": meta.get("gpu_name") or data.get("gpu_name") or SPECS.get(gpu_key.lower(), SPECS["h200"]).name,
         "pytorch_version": str(
             stack.get("pytorch")
+            or meta.get("torch")
             or meta.get("torch_version")
             or meta.get("pytorch_version")
             or "unknown"

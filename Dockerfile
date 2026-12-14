@@ -16,7 +16,11 @@ COPY web ./web
 COPY docs ./docs
 COPY examples ./examples
 
-RUN pip install .
+RUN pip install . && \
+    useradd --create-home --uid 10001 --shell /usr/sbin/nologin gpudyno && \
+    chmod -R a-w /app/AGENTS.md /app/SKILL.md /app/web /app/docs /app/src /app/examples
+
+USER 10001
 
 EXPOSE 8787
 

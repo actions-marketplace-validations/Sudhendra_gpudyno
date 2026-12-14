@@ -1,0 +1,168 @@
+{
+  "schema_version": "gpudyno.jit.dyno_receipt.v1",
+  "created_utc": "2026-12-14T13:36:07.625763+00:00",
+  "evidence_level": "SILICON_VERIFIED_REAL_GPU",
+  "suite": "coding_agent",
+  "variant": "full_draft_remap_N500_K5",
+  "target_model": "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
+  "verdict": "VERIFIED_SPEEDUP",
+  "verdict_reasons": [
+    "JIT(70B FP8, N=500) vs Stock: 2.975x paired TPOT",
+    "JIT vs B1 matched-K (K=5): +10.7% tok/s | vs B1 best-K (K=7): +5.7% tok/s"
+  ],
+  "gpu_key": "h200",
+  "hourly_rate_usd": 4.99,
+  "holdout": {
+    "path": "/__modal/volumes/vo-a6Rx6wgt1TV43iFnuHY5B9/m3_run/build_coding_agent/holdout.jsonl",
+    "sha256": "2ff6adc99123baad7ecd34aad92fff262b8cdd85c8f0c465b082f043fb40fb19",
+    "prompts_evaluated": 40,
+    "integrity_verified": true,
+    "split_manifest_path": "/__modal/volumes/vo-a6Rx6wgt1TV43iFnuHY5B9/m3_run/build_coding_agent/split_manifest.json"
+  },
+  "hardware_normalization": {
+    "factor": 1.0,
+    "drift_pct": 0.0,
+    "stock_grade": "A (Full-Speed H200 SXM)",
+    "compiled_grade": "A (Full-Speed H200 SXM)"
+  },
+  "arms": {
+    "stock": {
+      "arm_name": "stock_70b_fp8",
+      "endpoint": "http://127.0.0.1:30000",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 9584,
+      "total_wall_s": 190.713,
+      "mean_tok_s": 50.25,
+      "p50_ttft_ms": 57.09,
+      "p95_ttft_ms": 96.49,
+      "p99_ttft_ms": 122.69,
+      "p50_tpot_ms": 19.715,
+      "p95_tpot_ms": 19.776,
+      "p99_tpot_ms": 19.814,
+      "mean_accept_length": 0.0,
+      "spec_accept_rate": 0.0,
+      "prefix_cache_hit_rate": 0.33,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 27.5824,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed H200 SXM)"
+    },
+    "generic_eagle3": {
+      "arm_name": "b1_generic_k5",
+      "endpoint": "http://127.0.0.1:30001",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 9639,
+      "total_wall_s": 73.349,
+      "mean_tok_s": 131.41,
+      "p50_ttft_ms": 64.8,
+      "p95_ttft_ms": 106.38,
+      "p99_ttft_ms": 268.95,
+      "p50_tpot_ms": 7.312,
+      "p95_tpot_ms": 9.245,
+      "p99_tpot_ms": 9.627,
+      "mean_accept_length": 3.336,
+      "spec_accept_rate": 0.4672,
+      "prefix_cache_hit_rate": 0.3267,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 10.5478,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed H200 SXM)"
+    },
+    "generic_eagle3_best_k": {
+      "arm_name": "b1_generic_k7",
+      "endpoint": "http://127.0.0.1:30001",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 9647,
+      "total_wall_s": 70.073,
+      "mean_tok_s": 137.67,
+      "p50_ttft_ms": 64.76,
+      "p95_ttft_ms": 115.03,
+      "p99_ttft_ms": 115.27,
+      "p50_tpot_ms": 7.11,
+      "p95_tpot_ms": 9.073,
+      "p99_tpot_ms": 9.471,
+      "mean_accept_length": 3.564,
+      "spec_accept_rate": 0.3663,
+      "prefix_cache_hit_rate": 0.3267,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 10.0683,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed H200 SXM)"
+    },
+    "jit_compiled": {
+      "arm_name": "jit_coding_N500",
+      "endpoint": "http://127.0.0.1:30002",
+      "requests_completed": 40,
+      "requests_failed": 0,
+      "total_output_tokens": 9652,
+      "total_wall_s": 66.358,
+      "mean_tok_s": 145.45,
+      "p50_ttft_ms": 64.56,
+      "p95_ttft_ms": 106.34,
+      "p99_ttft_ms": 111.26,
+      "p50_tpot_ms": 6.575,
+      "p95_tpot_ms": 8.27,
+      "p99_tpot_ms": 9.256,
+      "mean_accept_length": 3.725,
+      "spec_accept_rate": 0.545,
+      "prefix_cache_hit_rate": 0.3267,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 9.5295,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed H200 SXM)"
+    }
+  },
+  "lossless_parity": {
+    "jit_compiled_vs_stock": {
+      "prompts_checked": 40,
+      "exact_greedy_match_count": 12,
+      "exact_greedy_match_rate": 0.3,
+      "mean_common_prefix_ratio": 0.5742,
+      "mean_output_len_ratio": 1.0078,
+      "finish_reason_match_rate": 0.95,
+      "mean_topk_logprob_kl": null,
+      "max_topk_logprob_kl": null,
+      "passed": true,
+      "failure_reasons": []
+    },
+    "generic_eagle3_vs_stock": {
+      "prompts_checked": 40,
+      "exact_greedy_match_count": 13,
+      "exact_greedy_match_rate": 0.325,
+      "mean_common_prefix_ratio": 0.5816,
+      "mean_output_len_ratio": 1.0064,
+      "finish_reason_match_rate": 0.975,
+      "mean_topk_logprob_kl": null,
+      "max_topk_logprob_kl": null,
+      "passed": false,
+      "failure_reasons": [
+        "Greedy exact match 32.5% (< 95%) and common prefix ratio 58.2% (< 95%)."
+      ]
+    }
+  },
+  "speedup": {
+    "jit_vs_stock": {
+      "n_pairs": 40,
+      "median_speedup_x": 2.9754,
+      "ci95_low_x": 2.8025,
+      "ci95_high_x": 3.1499
+    },
+    "jit_vs_generic": {
+      "n_pairs": 40,
+      "median_speedup_x": 1.093,
+      "ci95_low_x": 1.0766,
+      "ci95_high_x": 1.1236
+    }
+  },
+  "integrity": {
+    "canonical_sha256": "04c65f740f6b9e9d3109518199ca7bdccc251e647178e70cfcc474079866d8fd",
+    "signing_mode": "ed25519",
+    "ed25519_signature_b64": "l+AR9zeiQoXA3pldoEhLc5iBUTbE09bMEXQfHwUHInRM2/1EEby+Xwf5UVnt4J73jXjZka5aCgLupvPq4QI0Cw==",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAQH9s4rpA3KdXOw/a3S8Lw/Mo3FEyZGT9/rMguqNdsRc=\n-----END PUBLIC KEY-----\n",
+    "public_key_fingerprint": "65469e8c32edfd09",
+    "signer_id": "gpudyno-m3-h200-coding-N500"
+  }
+}

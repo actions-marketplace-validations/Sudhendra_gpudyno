@@ -361,3 +361,20 @@ SPECS: dict[str, H200Spec] = {
     "l40s": L40S_PCIE,
 }
 
+
+def spec_key_for(hw: H200Spec) -> str:
+    """Resolve the canonical SKU key (e.g. 'h200', 'b200') for a given hardware spec."""
+    for key, spec in SPECS.items():
+        if hw is spec or hw.name == spec.name:
+            return key
+    low = hw.name.lower()
+    for key in SPECS:
+        if key in low:
+            return key
+    return "h200"
+
+
+def default_rate_for(hw: H200Spec) -> float:
+    """Return the default hourly USD rate for the given GPU spec."""
+    return DEFAULT_HOURLY_RATES.get(spec_key_for(hw), DEFAULT_HOURLY_RATES["h200"])
+

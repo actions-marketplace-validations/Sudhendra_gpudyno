@@ -23,6 +23,7 @@ import json
 import os
 import sys
 import traceback
+import weakref
 from pathlib import Path
 
 _OUT_PATH = os.environ.get("GPUDYNO_WRAP_OUT")
@@ -32,17 +33,26 @@ _PKG_SRC = os.environ.get("GPUDYNO_WRAP_SRC", "")
 if _PKG_SRC and _PKG_SRC not in sys.path:
     sys.path.insert(0, _PKG_SRC)
 
-_STATE = {"ops": [], "peak_bytes": 0, "live_bytes": 0, "seen": set(), "refs": [], "stopped": False, "error": None}
+_STATE = {
+    "ops": [],
+    "peak_bytes": 0,
+    "live_bytes": 0,
+    "live_storages": {},
+    "high_level_depth": 0,
+    "stopped": False,
+    "error": None,
+}
 _ACTIVE_CMS = []
 
 
 def _install_gpudyno_wrap():
     try:
         import torch
+        import torch.nn.functional as F
         from torch._subclasses.fake_tensor import FakeTensorMode
         from torch.overrides import TorchFunctionMode
         from torch.utils._python_dispatch import TorchDispatchMode
-        from gpudyno.analytical import simulate_elementwise, simulate_gemm
+        from gpudyno.analytical import simulate_attention, simulate_elementwise, simulate_gemm
         from gpudyno.hardware import SPECS
         from gpudyno.tracer import (
             _CREATION_OP_PREFIXES,
@@ -64,10 +74,102 @@ def _install_gpudyno_wrap():
     fake_cm = FakeTensorMode(allow_non_fake_inputs=True)
     fake_cm.__enter__()
 
+    def _track_vram(tensors):
+        lm = _STATE["live_storages"]
+        for t in tensors:
+            try:
+                st = t.untyped_storage()
+                skey = int(getattr(st, "_cdata", id(st)))
+                nb = int(st.nbytes()) if hasattr(st, "nbytes") and st.nbytes() > 0 else _tensor_nbytes(t)
+            except Exception:
+                st = t
+                skey = id(t)
+                nb = _tensor_nbytes(t)
+            if nb <= 0 or skey in lm:
+                continue
+            lm[skey] = nb
+            _STATE["live_bytes"] += nb
+            if _STATE["live_bytes"] > _STATE["peak_bytes"]:
+                _STATE["peak_bytes"] = _STATE["live_bytes"]
+
+            def _on_free(k=skey, n=nb, m=lm, sd=_STATE):
+                if m.pop(k, None) is not None:
+                    sd["live_bytes"] = max(0, sd["live_bytes"] - n)
+
+            try:
+                weakref.finalize(st, _on_free)
+            except TypeError:
+                pass
+
     class _WrapCudaRewriteMode(TorchFunctionMode):
         def __torch_function__(self, func, types, args=(), kwargs=None):
             a2, kw2 = _rewrite_cuda_args(args, kwargs or {})
-            return func(*a2, **kw2)
+            if _STATE["high_level_depth"] > 0:
+                return func(*a2, **kw2)
+
+            fname = getattr(func, "__name__", "")
+            is_sdpa = func is F.scaled_dot_product_attention or fname == "scaled_dot_product_attention"
+            is_rms = (hasattr(F, "rms_norm") and func is F.rms_norm) or fname == "rms_norm"
+            is_ln = func is F.layer_norm or fname == "layer_norm"
+            is_sm = func is F.softmax or fname == "softmax"
+            is_scaled_mm = hasattr(torch, "_scaled_mm") and func is torch._scaled_mm
+            if not (is_sdpa or is_rms or is_ln or is_sm or is_scaled_mm):
+                return func(*a2, **kw2)
+
+            _STATE["high_level_depth"] += 1
+            try:
+                out = func(*a2, **kw2)
+            finally:
+                _STATE["high_level_depth"] -= 1
+
+            out_t = []
+            _collect_tensors(out, out_t, torch)
+            _track_vram(out_t)
+            if _STATE["stopped"]:
+                return out
+
+            sim = None
+            label = fname
+            if is_sdpa and len(a2) >= 3 and all(isinstance(a2[i], torch.Tensor) for i in range(3)):
+                q, k_t, v_t = a2[0], a2[1], a2[2]
+                if q.ndim == 4:
+                    b_sz, qh, ql, hd = q.shape
+                    kvh, kvl = k_t.shape[1], k_t.shape[2]
+                elif q.ndim == 3:
+                    b_sz, ql, hd = q.shape
+                    qh = kvh = 1
+                    kvl = k_t.shape[1]
+                else:
+                    b_sz, qh, kvh, ql, kvl, hd = 1, 1, 1, q.shape[-2], k_t.shape[-2], q.shape[-1]
+                is_causal = bool(kw2.get("is_causal", False))
+                sim = simulate_attention(
+                    batch=int(b_sz), q_len=int(ql), kv_len=int(kvl),
+                    n_q_heads=int(qh), n_kv_heads=int(kvh), head_dim=int(hd),
+                    dtype=_dtype_str_from_torch(q.dtype), kv_dtype=_dtype_str_from_torch(k_t.dtype),
+                    is_causal=is_causal, hw=hw,
+                )
+                label = f"F.sdpa(B={b_sz}, H={qh}/{kvh}, Q={ql}, KV={kvl}, D={hd})"
+            elif (is_rms or is_ln or is_sm) and a2 and isinstance(a2[0], torch.Tensor):
+                x = a2[0]
+                in_b = _tensor_nbytes(x)
+                out_b = sum(_tensor_nbytes(t) for t in out_t) or in_b
+                sim = simulate_elementwise(bytes_read=max(in_b, 1), bytes_write=max(out_b, 1), is_reduction=True, hw=hw)
+                label = f"F.{fname}({tuple(x.shape)})"
+            elif is_scaled_mm and len(a2) >= 2 and isinstance(a2[0], torch.Tensor) and isinstance(a2[1], torch.Tensor):
+                a, b = a2[0], a2[1]
+                sim = simulate_gemm(m=int(a.shape[-2]), n=int(b.shape[-1]), k=int(a.shape[-1]), dtype="fp8", hw=hw)
+                label = f"scaled_mm({a.shape[-2]}x{a.shape[-1]}@{b.shape[-1]}, fp8)"
+
+            if sim is not None:
+                _STATE["ops"].append({
+                    "label": label,
+                    "predicted_us": round(sim.predicted_us, 3),
+                    "sol_us": round(sim.sol_us, 3),
+                    "bottleneck": sim.bottleneck,
+                })
+                if len(_STATE["ops"]) >= _MAX_OPS:
+                    _STATE["stopped"] = True
+            return out
 
     fn_cm = _WrapCudaRewriteMode()
     fn_cm.__enter__()
@@ -77,28 +179,19 @@ def _install_gpudyno_wrap():
         def __torch_dispatch__(self, func, types, args=(), kwargs=None):
             kwargs = kwargs or {}
             out = func(*args, **kwargs)
-            if _STATE["stopped"]:
+            if _STATE["high_level_depth"] > 0:
                 return out
             op_str = str(func)
-            if any(op_str.startswith(p) for p in _FREE_OP_PREFIXES) or any(
-                op_str.startswith(p) for p in _CREATION_OP_PREFIXES
-            ):
+            if any(op_str.startswith(p) for p in _FREE_OP_PREFIXES):
                 return out
-            in_t, out_t = [], []
+            out_t = []
+            _collect_tensors(out, out_t, torch)
+            _track_vram(out_t)
+            if any(op_str.startswith(p) for p in _CREATION_OP_PREFIXES) or _STATE["stopped"]:
+                return out
+            in_t = []
             _collect_tensors(args, in_t, torch)
             _collect_tensors(kwargs, in_t, torch)
-            _collect_tensors(out, out_t, torch)
-            for t in out_t:
-                try:
-                    sid = id(t.untyped_storage())
-                    if sid not in _STATE["seen"]:
-                        _STATE["seen"].add(sid)
-                        _STATE["refs"].append(t.untyped_storage())
-                        _STATE["live_bytes"] += _tensor_nbytes(t)
-                        if _STATE["live_bytes"] > _STATE["peak_bytes"]:
-                            _STATE["peak_bytes"] = _STATE["live_bytes"]
-                except Exception:
-                    pass
             in_b = sum(_tensor_nbytes(t) for t in in_t)
             out_b = sum(_tensor_nbytes(t) for t in out_t)
             short = op_str.split(".")[1] if "." in op_str else op_str
@@ -151,10 +244,18 @@ def _install_gpudyno_wrap():
         sol_us = sum(o["sol_us"] for o in ops)
         vram_gb = _STATE["peak_bytes"] / 1e9
         bneck = max(ops, key=lambda o: o["predicted_us"])["bottleneck"] if ops else "NO_OPS"
+        if vram_gb > hw.hbm_capacity_gb * 0.94:
+            status = "OOM"
+        elif _STATE["stopped"]:
+            status = "INCOMPLETE_TRACE"
+        elif ops:
+            status = "OK"
+        else:
+            status = "NO_OPS"
         payload = {
             "gpu_key": _GPU_KEY,
             "gpu_name": hw.name,
-            "status": "OOM" if vram_gb > hw.hbm_capacity_gb * 0.94 else ("OK" if ops else "NO_OPS"),
+            "status": status,
             "ops_traced": len(ops),
             "op_limit_reached": _STATE["stopped"],
             "total_us": round(total_us, 2),

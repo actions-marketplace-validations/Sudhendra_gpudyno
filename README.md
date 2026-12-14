@@ -4,212 +4,171 @@
   <a href="https://pypi.org/project/gpudyno/"><img src="https://img.shields.io/pypi/v/gpudyno?color=5ca8d8" alt="PyPI" height="20"></a>
   <a href="https://github.com/Sudhendra/gpudyno/actions/workflows/ci.yml"><img src="https://github.com/Sudhendra/gpudyno/actions/workflows/ci.yml/badge.svg" alt="CI" height="20"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 License" height="20"></a>
-  <a href="https://glama.ai/mcp/servers/Sudhendra/gpudyno"><img src="https://glama.ai/mcp/servers/Sudhendra/gpudyno/badges/score.svg" alt="Glama MCP Server" height="20"></a>
-  <a href="https://www.tensorblock.co/mcp/servers/github-sudhendra-gpudyno-cd36a051"><img src="https://mcp-index.tensorblock.co/v1/servers/github-sudhendra-gpudyno-cd36a051/badge.svg" alt="Indexed on TensorBlock MCP Index" height="20"></a>
-  <a href="https://mcpservers.org/servers/sudhendra/gpudyno"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20"></a>
-  <a href="https://mcptry.com/servers/io.github.Sudhendra/gpudyno"><img src="https://mcptry.com/badge/io.github.Sudhendra/gpudyno" alt="mcptry" height="20"></a>
-  <a href="https://serverdex.io/server/io-github-sudhendra-gpudyno?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="Listed on Serverdex" height="20"></a>
 </p>
 
-**Predict GPU performance on your CPU.**
+**Zero-patch EAGLE-3 draft vocab remapping and single-GPU workload adaptation for stock SGLang.**
 
-Trace PyTorch models and Triton or CUDA kernels, size GPU fleets, catch VRAM and latency regressions in CI, and check cloud GPU health before you rent a GPU.
+Official EAGLE-3 draft checkpoints trim the target vocabulary down to a static 32,000 tokens selected from generic chat corpora. On unseen JSON/tool-calling traffic, [`yuhuili/EAGLE3-LLaMA3.3-Instruct-70B`](https://huggingface.co/yuhuili/EAGLE3-LLaMA3.3-Instruct-70B) leaves **24.93% of target tokens out of vocabulary (`P_draft = 0`)**, making it slower than SGLang's CPU N-gram lookup (`79.6` vs `99.6 tok/s`).
 
-[Live Workbench (gpudyno.dev)](https://gpudyno.dev) &middot; [AGENTS.md](AGENTS.md) &middot; [Scalar Docs & API](https://gpudyno.dev/docs/) &middot; [OpenAPI Spec](docs/openapi.yaml) &middot; [Apache-2.0](LICENSE)
-
-<a href="https://gpudyno.dev">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/preview-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/preview-light.png">
-    <img alt="gpudyno workbench showing H200 SXM package schematic, Hopper die map, and zero-GPU FakeTensor trace" src="docs/assets/preview-dark.png">
-  </picture>
-</a>
+`gpudyno jit` swaps cold slots inside the existing `d2t` / `t2d` buffers for your workload's high-frequency OOV tokens (warm-started from the frozen target `lm_head`) and runs 3 epochs of TTT unrolled KL adaptation with a base-drafter KL anchor on a single GPU. Output checkpoints use standard `LlamaForCausalLMEagle3` `safetensors` and load in unmodified SGLang with zero inference overhead.
 
 ---
 
-## Why gpudyno
+## Drop-In 70B Draft Checkpoints (Stock SGLang)
 
-Renting an H200 SXM node just to find a shape mismatch, an OOM, an unfused elementwise chain, or a thermal-throttling lemon wastes GPU hours and slows down iteration. `gpudyno` runs locally on any CPU in under 50 ms with zero GPU and zero weight RAM, giving you physics-grounded numbers before you touch cloud compute.
+| Checkpoint | Target Model | Workload | Result vs Official EAGLE-3 (1x H200 SXM) | Top-5 KL vs Stock | MT-Bench OOD Retention |
+| :--- | :--- | :--- | :--- | ---: | ---: |
+| [`Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT`](https://huggingface.co/Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT) | `Llama-3.3-70B-Instruct` (FP8/BF16) | JSON / tool-calling (`~32 tok/call`) | **`177.7 tok/s`** (`+123.3%` vs best-K, `+78.5%` vs N-gram, `5.34x` TPOT vs Stock; OOV `24.93% -> 0.44%`) | `0.00535` | `101.1%` |
+| [`Sudhendra/Llama-3.3-70B-EAGLE3-Coding-JIT`](https://huggingface.co/Sudhendra/Llama-3.3-70B-EAGLE3-Coding-JIT) | `Llama-3.3-70B-Instruct` (FP8/BF16) | Coding (`~200-240 tok/req`) | **`1,795 tok/s` at `c=32`** (`+31-34%` at `c=4-8`, `+23.9%` at `c=32`; `153.8 tok/s` at `c=1`) | `0.00779` | `108.3%` |
 
-| Command | What it does |
+Run directly on unmodified SGLang:
+
+```bash
+python3 -m sglang.launch_server \
+  --model-path RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic \
+  --speculative-algorithm EAGLE3 \
+  --speculative-draft-model-path Sudhendra/Llama-3.3-70B-EAGLE3-Coding-JIT \
+  --speculative-num-steps 5 \
+  --speculative-eagle-topk 1 \
+  --speculative-num-draft-tokens 6 \
+  --dtype bfloat16 \
+  --port 30000
+```
+
+For JSON tool-calling, swap `--speculative-draft-model-path Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT` with `--speculative-num-steps 7 --speculative-num-draft-tokens 8`.
+
+---
+
+## Measured H200 SXM Results (`Llama-3.3-70B-Instruct-FP8-dynamic`)
+
+All 70B runs executed on a Grade-A verified NVIDIA H200 SXM (`4.226 TB/s` HBM3e, 700W, 0 ECC errors, 0 throttles; raw receipts in [`data/milestone3_h200/`](data/milestone3_h200/)). Train/holdout splits enforce `0` group overlap (`Magicoder-OSS-Instruct-75K` for coding, `glaive-function-calling-v2` grouped by tool-schema SHA-256 for JSON, unseen `MT-Bench` for OOD retention, disjoint `alpaca-cleaned` for 15% replay).
+
+![Llama-3.3-70B FP8 Concurrency Crossover on H200](docs/assets/m3_h200_concurrency_70b.png)
+
+### 1. Concurrency Crossover (`c = 1..32`, Coding, `~200 tok/req`)
+
+Higher acceptance length (`tau = 3.94-4.18` vs `3.17-3.37`) converts fixed target verification FLOPs into more accepted tokens per step, keeping speculative decoding ahead of stock past `c = 32` (`$4.99/hr` H200):
+
+| Concurrency (`wave_n`) | Stock 70B FP8 | Official EAGLE-3 (`K=5`) | `gpudyno` (`K=5`) | vs Official (`K=5`) | vs Stock | Cost / 1M Tok (Stock -> `gpudyno`) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `c = 1` (`12`) | `50.2 tok/s` | `130.9 tok/s` (`tau=3.36`) | **`158.7 tok/s`** (`tau=3.96`) | `+21.2%` | `3.16x` | `$27.61 -> $8.74` |
+| `c = 4` (`12`) | `181.5 tok/s` | `386.5 tok/s` (`tau=3.27`) | **`517.8 tok/s`** (`tau=4.18`) | **`+34.0%`** | `2.85x` | `$7.64 -> $2.68` |
+| `c = 8` (`24`) | `347.8 tok/s` | `643.7 tok/s` (`tau=3.17`) | **`846.2 tok/s`** (`tau=4.03`) | **`+31.5%`** | `2.43x` | `$3.99 -> $1.64` |
+| `c = 16` (`16`) | `703.9 tok/s` | `1,026.4 tok/s` (`tau=3.37`) | **`1,310.7 tok/s`** (`tau=4.09`) | **`+27.7%`** | `1.86x` | `$1.97 -> $1.06` |
+| `c = 32` (`32`) | `1,256.0 tok/s` | `1,448.9 tok/s` (`tau=3.36`) | **`1,795.0 tok/s`** (`tau=3.94`) | **`+23.9%`** | `1.43x` | `$1.10 -> $0.77` |
+
+![Static 32k EAGLE-3 OOV Tax and Adaptation Scaling](docs/assets/m3_h200_oov_and_scaling_70b.png)
+
+### 2. Unseen JSON Tool-Use (`40` prompts, `0` schema overlap, `~31-33 tok/call`)
+
+| Arm | Throughput (`c=1`) | p50 TPOT | Mean `tau` | Unseen Holdout OOV | vs Official Best-K | Cost / 1M Tok |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock 70B FP8 | `48.0 tok/s` | `19.66 ms` | `1.00` | - | - | `$28.85` |
+| Official EAGLE-3 (`K=5`, best-K) | `79.6 tok/s` | `10.66 ms` | `2.21` | `24.93%` | `baseline` | `$17.42` |
+| SGLang N-gram Lookup | `99.6 tok/s` | `8.53 ms` | `3.65` | - | `+25.1%` | `$13.92` |
+| **`gpudyno` (`N=1200`, `K=5`)** | **`154.5 tok/s`** | **`4.48 ms`** | **`4.39`** | **`0.44%`** | **`+94.1%`** | **`$8.97`** |
+| **`gpudyno` (`N=1200`, `K=7`)** | **`177.7 tok/s`** | **`3.60 ms`** | **`5.37`** | **`0.44%`** | **`+123.3%`** | **`$7.80`** |
+
+Remapping only `160 / 32,000` cold draft slots (`0.5%`) reduced unseen holdout OOV **56.7x** (`24.93% -> 0.44%`).
+
+### 3. Single-Stream Coding Scaling Curve (`40` unseen prompts, `~240 tok/req`)
+
+| Training Traces (`N`) | Draft Train Time (1x H200) | Throughput (`c=1`, `K=5`) | Mean `tau` | vs Official `K=5` (`131.4`) | vs Official Best `K=7` (`137.7`) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `0` (Official EAGLE-3 `K=5`) | - | `131.4 tok/s` | `3.34` | `baseline` | - |
+| `250` | `105s` | `143.4 tok/s` | `3.64` | `+9.1%` | `+4.2%` |
+| `500` | `114s` | `145.5 tok/s` | `3.73` | `+10.7%` | `+5.7%` |
+| `1,200` | `223s` | `150.4 tok/s` | `3.83` | `+14.4%` | `+9.2%` |
+| **`3,000`** | **`511s`** | **`153.8 tok/s`** | **`3.93`** | **`+17.1%`** | **`+11.7%`** |
+
+*(One-time frozen 70B FP8 hidden-state extraction took `8.9 min` for `1,200` JSON traces and `24.9 min` for `3,000` Coding traces on 1x H200. Total Modal spend across the entire 70B sweep, parity audit, and 2x H200 swap test was `$19.73`; exact breakdown in [`data/milestone3_h200/milestone3_h200_summary.json`](data/milestone3_h200/milestone3_h200_summary.json).)*
+
+### 4. Lossless Verification, OOD Retention, and Zero-Downtime Swap
+
+- **Top-5 Logprob KL vs Stock 70B FP8** ([`parity_logprob_kl_70b.json`](data/milestone3_h200/parity_logprob_kl_70b.json), 20 prompts/suite):
+  - Coding: `gpudyno` mean KL `0.00779` (`70%` greedy exact match) vs Official EAGLE-3 `0.00925` (`55%` greedy exact match).
+  - JSON: `gpudyno` mean KL `0.00535` vs Official EAGLE-3 `0.00468`.
+- **MT-Bench OOD Retention** (40 unseen general-chat prompts, `K=5`): `108.3%` of Official EAGLE-3 `tau` for Coding (`125.9` vs `119.5 tok/s`) and `101.1%` for JSON (`117.9` vs `119.5 tok/s`).
+- **Live Blue/Green SSE Swap** ([`live_blue_green_swap_proof.json`](data/milestone3_h200/live_blue_green_swap_proof.json), 2x H200): `gpudyno jit proxy` hot-swapped live traffic from Stock 70B to `gpudyno` 70B mid-stream with **`0/10` dropped SSE streams**, `4` in-flight streams drained cleanly in `1.96s`, and live TPOT dropping from `20.38 ms` to `5.91 ms` (**`3.45x`**).
+- **8B Verification (A100 SXM4, `Qwen/Qwen3-8B`):** Also validated in [`data/milestone2_5/`](data/milestone2_5/): unseen JSON OOV cut `62.5x` (`10.07% -> 0.16%`), `276.8 tok/s` (`+85.8%` pure domain lift over a matched non-thinking Alpaca control, `30/30` exact greedy match, `116.9%` MT-Bench OOD retention).
+
+---
+
+## Adapt an EAGLE-3 Drafter to Your Own Traffic
+
+Requires Python 3.11+ and PyTorch (CUDA GPU required for `gpudyno jit adapt`; CPU-only works for proxy, split, and preflight checks).
+
+```bash
+pip install -e ".[jit]"
+```
+
+```bash
+# 1. Capture live OpenAI-compatible traffic in front of SGLang/vLLM
+gpudyno jit proxy --upstream http://127.0.0.1:30000 --out traces/traffic.jsonl --redact
+
+# 2. Build a leak-proof 0-overlap train/holdout split
+gpudyno jit compile traces/traffic.jsonl \
+  --target-model RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic \
+  --out-dir jit_build --gpu h200 --dtype fp8
+
+# 3. Remap cold d2t/t2d vocab slots (ON by default) + run TTT KL adaptation on 1 GPU
+gpudyno jit adapt \
+  --target-model RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic \
+  --base-draft yuhuili/EAGLE3-LLaMA3.3-Instruct-70B \
+  --train-jsonl jit_build/train.jsonl \
+  --replay-jsonl traces/alpaca_replay.jsonl \
+  --out-dir jit_build/compiled_draft \
+  --mode full_draft --ttt-steps 5 --epochs 3 --lr 3e-5
+
+# 4. Verify lossless speedup against Stock + Official EAGLE-3 on frozen holdout
+gpudyno jit verify \
+  --holdout jit_build/holdout.jsonl \
+  --split-manifest jit_build/split_manifest.json \
+  --stock http://127.0.0.1:30000 \
+  --generic http://127.0.0.1:30001 \
+  --compiled http://127.0.0.1:30002 \
+  --logprobs --out jit_build/dyno_receipt.json
+
+# 5. Hot-swap live proxy traffic to the new SGLang server with zero dropped SSE streams
+gpudyno jit swap --proxy http://127.0.0.1:8080 --to http://127.0.0.1:30002 --label jit_v1
+```
+
+---
+
+## Scope and Honest Limitations
+
+- **Engine verification:** Silicon-verified on SGLang. Exported weights use standard `LlamaForCausalLMEagle3` `safetensors`, but live vLLM serving has not yet been benchmarked.
+- **Adaptation mode:** Off-path batch adaptation (run periodically/nightly on 1 spare GPU, ~15-35 min for 70B). Not yet an in-engine continuous hidden-state streaming trainer.
+- **Context length:** 70B experiments trained at `max_seq_len=640`; long-context (8k-32k) repository editing and RAG have not been benchmarked yet.
+- **JSON completion length:** JSON tool-use numbers reflect realistic single-turn function calls (`~31-33` output tokens).
+
+---
+
+<details>
+<summary><strong>Supporting Tools: Cloud GPU Hardware Certifier, CPU Preflight (FakeTensor), and MCP Server</strong></summary>
+
+`gpudyno` also includes the bare-metal hardware certifier (`PASS / DEGRADED / LEMON`) used to certify every benchmark node above, plus CPU-only PyTorch/Triton/CUDA preflight tools (`dryrun`, `sol`, `diff`, `advise`, `serve`, `size`, `mcp`).
+
+| Command | Purpose |
 | :--- | :--- |
-| `gpudyno dryrun model.py [--shape 4,512,4096]` | Traces unmodified PyTorch scripts on CPU via `FakeTensorMode` (with or without `get_inputs()`). Catches shape/dtype crashes, estimates peak VRAM and OOM risk, predicts latency with a 95% CI, and flags unfused chains. |
-| `gpudyno wrap -- python train.py` | Zero-edit drop-in wrapper: intercepts any unmodified PyTorch command into `FakeTensorMode` on CPU and reports VRAM, step latency, SOL%, and runtime errors before touching a GPU. |
-| `gpudyno sol model.py` | Reports `% of Speed-of-Light` headroom, recoverable microseconds, fusion wins, and a `stop_optimizing` flag so developers and coding agents know when to stop tuning. |
-| `gpudyno diff a.py b.py` | Compares two variants on CPU using a 6% hardware noise floor (deltas inside jitter return `ABSTAIN`), checks VRAM/OOM regressions, estimates monthly fleet cost impact, and renders a GitHub PR comment. |
-| `gpudyno advise model.py` | Evaluates any PyTorch/Triton/CUDA file across B200, H200, H100, A100, and L40S on CPU, computing VRAM fit, step latency, `$/1M steps`, and the cost/latency Pareto frontier. |
-| `gpudyno serve --model Qwen/Qwen2.5-72B-Instruct` | Resolves any HuggingFace `org/model` (`config.json` only, zero weights) and models continuous-batching vLLM/SGLang serving SLAs: PagedAttention KV-cache OOM cliff, TTFT, TPOT, `tok/s/user`, and `$/1M output tokens`. |
-| `gpudyno mcp` | Runs a JSON-RPC 2.0 MCP server over stdio or remote Streamable HTTP (10 read-only tools, 3 resources, isolated stdout) for Claude Code, Cursor, Codex, and custom agent loops. |
-| `gpudyno predict kernel k.cu` / `rank` | Parses `ptxas -v` register/SMEM/spill output, Hopper SM90A warp occupancy, WGMMA/TMA instructions, and Triton `@triton.autotune` configs to rank kernel variants. |
-| `gpudyno size --model llama-3-70b` | Compares H200, H100, A100, and L40S for VRAM fit (weights + KV cache), TTFT, tokens/sec/user, hourly rate, and `$/1M tokens`. |
-| `gpudyno packs` / `scripts/verify_gpu.py` | Lists stack-versioned calibration packs (`bare_metal_blind_validated` vs `analytical_pending_calibration`) and runs a generalized multi-GPU bare-metal soak + SHA-256 certifier (`PASS / DEGRADED / LEMON`). |
+| `python3 scripts/verify_gpu.py --soak 60 --out r.json && gpudyno certify r.json` | Measure HBM bandwidth, sustained clocks, thermal droop, ECC, PCIe, and NVMe on a rented GPU node. |
+| `gpudyno dryrun model.py [--shape 4,512,4096]` | CPU `FakeTensorMode` crash/OOM check, latency estimate, and unfused op detection. |
+| `gpudyno serve --model meta-llama/Llama-3.3-70B-Instruct --gpu h200 --dtype fp8` | Estimate PagedAttention KV-cache cliff, TTFT, TPOT, and `$/1M` tokens from HF `config.json`. |
+| `gpudyno sol model.py` / `gpudyno diff a.py b.py` | Speed-of-Light headroom check and 6% noise-floor PR diffing. |
+| `gpudyno mcp` / `gpudyno api` | Stdio/HTTP MCP server ([AGENTS.md](AGENTS.md)), REST API, and web workbench ([gpudyno.dev](https://gpudyno.dev)). |
+
+Bare-metal single-kernel calibration receipts across H200 (`5.03%` MAPE), H100 (`7.71%`), A100 (`8.10%`), L40S (`8.85%`), and B200 (`13.56%`) live in `data/real_<sku>_runpod.json`.
+
+</details>
 
 ---
 
-## Quickstart
-
-Requires Python 3.11+. No CUDA toolkit or local GPU needed.
+## Testing & License
 
 ```bash
-# Run without cloning
-uvx gpudyno dryrun model.py
-
-# Or install with CPU-only PyTorch for FakeTensor tracing
-pip install --index-url https://download.pytorch.org/whl/cpu torch
-pip install gpudyno
+pytest -q
 ```
 
-From source:
-
-```bash
-git clone https://github.com/Sudhendra/gpudyno.git
-cd gpudyno
-pip install --index-url https://download.pytorch.org/whl/cpu torch
-pip install -e .
-```
-
-Try the included examples on your CPU:
-
-```bash
-gpudyno dryrun examples/sample_transformer_block.py
-gpudyno sol examples/sample_unfused_block.py
-gpudyno diff examples/sample_transformer_block.py examples/sample_unfused_block.py
-gpudyno advise examples/sample_transformer_block.py
-gpudyno serve --model llama-3-70b --gpu h200 --dtype fp8
-gpudyno packs
-gpudyno predict kernel examples/sample_triton_gemm.py
-```
-
-### Example output
-
-```text
-$ gpudyno sol examples/sample_unfused_block.py
-sample_unfused_block.py  priority=HIGH  (NVIDIA H200 SXM (141GB HBM3e) | pytorch_faketensor)
-  overall_sol   91.3%   (pred=1,520.0 us | sol=1,388.4 us | headroom=131.6 us)
-  stop_tuning   NO      (threshold=85% | fusion_win=164.5 us)
-  guidance      HIGH ROI fusion win: 2 unfused op chain(s) waste ~164.5 us (10.8% of step).
-                Fuse via torch.compile or F.rms_norm before writing custom CUDA.
-```
-
----
-
-## Bare-Metal Validation Across 5 NVIDIA GPUs
-
-Every supported GPU SKU (`H200`, `H100`, `A100`, `L40S`, `B200`) ships with a signed bare-metal RunPod receipt in `data/real_<sku>_runpod.json` (12-13 workloads each, including 2 held-out Llama-3 8B Transformer blocks never used during calibration):
-
-| GPU SKU | Status | Overall MAPE | Median APE | Kendall tau | Held-out Llama-3 8B Fused | Held-out Llama-3 8B Unfused | Certifier (60s soak) |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| **NVIDIA H200 SXM** (141GB) | Blind validated | **5.03%** | **3.74%** | **0.974** | **-0.9%** (`1,371` vs `1,383 us`) | **-2.5%** (`1,520` vs `1,559 us`) | PASS (Grade A) |
-| **NVIDIA H100 SXM5** (80GB) | Bare-metal calibrated | **7.71%** | **3.99%** | **0.923** | **+1.1%** (`1,424` vs `1,409 us`) | **-0.2%** (`1,663` vs `1,666 us`) | PASS (Grade A, 60s soak) |
-| **NVIDIA A100 SXM4** (80GB) | Bare-metal calibrated | **8.10%** | **5.67%** | **1.000** | **+0.7%** (`4,012` vs `3,984 us`) | **-9.4%** (`4,537` vs `5,007 us`) | PASS (Grade A, 60s soak) |
-| **NVIDIA L40S PCIe** (48GB) | Bare-metal calibrated | **8.85%** | **6.62%** | **0.897** | **+5.9%** (`4,806` vs `4,537 us`) | **+15.5%** (`5,381` vs `4,660 us`) | PASS (Grade A, 60s soak) |
-| **NVIDIA B200 SXM** (180GB) | Bare-metal calibrated | **13.56%** | **8.32%** | **0.916** | **-13.3%** (`701` vs `809 us`) | **-14.0%** (`824` vs `958 us`) | PASS (Grade A, 60s soak) |
-
-> **Honest stack note:** B200 GEMMs and HBM3e streams all land within **0.1% to 3.8%** of bare-metal measurements. The larger B200/H100 `q=4096` SDPA prefill residual is a real software-stack difference in PyTorch 2.9.1+cu128 (where `enable_gqa=True` falls back from FlashAttention-3 / Blackwell TMA attention). We keep the clean physics model and report it transparently rather than fitting away a library dispatch gap.
-
-Reproduce any GPU locally on CPU:
-
-```bash
-gpudyno compare data/real_h200_runpod.json
-gpudyno compare data/real_h100_runpod.json
-gpudyno compare data/real_a100_runpod.json
-gpudyno compare data/real_l40s_runpod.json
-gpudyno compare data/real_b200_runpod.json
-gpudyno certify data/real_b200_runpod.json
-```
-
-![gpudyno Closed-Loop Architecture](docs/assets/architecture.svg)
-
----
-
-## Agent Setup (Claude Code, Cursor, Codex, OpenCode)
-
-Point any AI coding agent at `https://gpudyno.dev/AGENTS.md` (or `https://gpudyno.dev/llms.txt`) and ask it to set up `gpudyno`, or connect directly:
-
-```bash
-# Remote Streamable HTTP MCP (zero local install)
-claude mcp add --transport http gpudyno https://gpudyno.dev/mcp
-
-# Local stdio MCP (traces files directly in your workspace)
-claude mcp add gpudyno -- uvx gpudyno mcp
-
-# Install as an Agent Skill
-npx skills add Sudhendra/gpudyno
-
-# Print ready-to-paste config for Cursor, Claude Desktop, and Codex
-gpudyno mcp --print-config
-```
-
-Exposed tools (10): `dryrun_script`, `sol_headroom`, `diff_variants`, `advise_workload`, `serve_sla`, `predict_op`, `analyze_kernel`, `rank_kernels`, `size_workload`, and `certify_receipt`. Resources (3): `gpudyno://hardware/specs`, `gpudyno://models/catalog`, and `gpudyno://calibration/packs`.
-
-Browse tools and inspect the server online via [Glama](https://glama.ai/mcp/servers/Sudhendra/gpudyno) or the [Glama MCP Inspector](https://glama.ai/mcp/inspector).
-
----
-
-## GitHub Actions PR Gate
-
-Block OOMs, unfused chains, and H200 latency regressions on standard CPU-only `ubuntu-latest` runners:
-
-```yaml
-name: gpudyno PR Gate
-on: [pull_request]
-
-jobs:
-  preflight:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: Sudhendra/gpudyno@v0.4.0
-        with:
-          target-file: models/transformer_block.py
-          dtype: bf16
-          max-latency-regression: "6.0"
-          fail-on-oom: "true"
-          fail-on-new-fusion-chains: "true"
-```
-
----
-
-## Web Workbench, Scalar Docs, and REST API
-
-Use the hosted instance at [gpudyno.dev](https://gpudyno.dev) and [gpudyno.dev/docs](https://gpudyno.dev/docs/), or run the same zero-dependency server locally:
-
-```bash
-gpudyno api --host 127.0.0.1 --port 8787
-# Workbench:   http://127.0.0.1:8787/
-# Scalar Docs: http://127.0.0.1:8787/docs/
-# Health:      http://127.0.0.1:8787/health
-```
-
----
-
-## Cloud GPU Hardware Certifier
-
-Run the standalone probe on a freshly rented H200 node to verify sustained clocks, HBM bandwidth, ECC health, PCIe throughput, and local NVMe before starting a training job:
-
-```bash
-# On the rented GPU node
-python3 scripts/verify_h200.py --soak 60 --output receipt.json
-
-# Verify locally (tamper-evident SHA-256 digest + PASS / DEGRADED / LEMON verdict)
-gpudyno certify receipt.json
-```
-
----
-
-## Testing
-
-```bash
-pytest -v
-```
-
----
-
-## License
-
-The `gpudyno` client, CLI, `FakeTensor` tracer, MCP server, GitHub Action, web workbench, and hardware certifier probe are licensed under **Apache-2.0** (see [`LICENSE`](LICENSE)). Continuously updated multi-GPU calibration packs and hosted team services are offered separately.
+Licensed under **Apache-2.0** (see [`LICENSE`](LICENSE)).
 
 <!-- mcp-name: io.github.Sudhendra/gpudyno -->

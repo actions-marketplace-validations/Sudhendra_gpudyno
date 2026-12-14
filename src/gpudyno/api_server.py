@@ -27,6 +27,12 @@ from urllib.parse import urlparse
 from . import __version__
 from .advisor import MODEL_CATALOG
 from .calibration_packs import list_calibration_packs
+from .execution_policy import (
+    MAX_MCP_BATCH,
+    SlidingWindowRateLimiter,
+    validate_mcp_origin,
+    validate_remote_code_execution,
+)
 from .hardware import DEFAULT_HOURLY_RATES, SPECS
 from .tracer import TRACE_LOCK
 from .mcp_server import (
@@ -115,14 +121,31 @@ def resolve_static_asset(url_path: str, root_dir: Path | None = None) -> tuple[P
     return candidate, (ctype or "application/octet-stream")
 
 
-def dispatch_mcp_http(body: Any) -> tuple[int, dict[str, Any] | list[dict[str, Any]] | None, str]:
-    """Stateless MCP Streamable HTTP dispatcher supporting single and batch JSON-RPC 2.0 payloads."""
-    server = GpudynoMCPServer(remote=True)
+def dispatch_mcp_http(
+    body: Any,
+    *,
+    allow_untrusted_code: bool = False,
+) -> tuple[int, dict[str, Any] | list[dict[str, Any]] | None, str]:
+    """Stateless MCP Streamable HTTP dispatcher supporting single and bounded batch JSON-RPC 2.0 payloads."""
+    server = GpudynoMCPServer(remote=True, allow_untrusted_code=allow_untrusted_code)
     if isinstance(body, list):
         if not body:
             return (
                 HTTPStatus.BAD_REQUEST,
                 {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Empty JSON-RPC batch."}},
+                server.protocol_version,
+            )
+        if len(body) > MAX_MCP_BATCH:
+            return (
+                HTTPStatus.BAD_REQUEST,
+                {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {
+                        "code": -32600,
+                        "message": f"JSON-RPC batch exceeds maximum allowed size ({MAX_MCP_BATCH}).",
+                    },
+                },
                 server.protocol_version,
             )
         responses = []
@@ -155,10 +178,12 @@ def dispatch_http_request(
     path: str,
     body: dict[str, Any] | None = None,
     allow_local_paths: bool = True,
+    allow_untrusted_code: bool | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Pure HTTP JSON router testable without opening a socket."""
     clean_path = urlparse(path).path.rstrip("/") or "/"
     method_up = method.upper()
+    exec_allowed = allow_local_paths if allow_untrusted_code is None else allow_untrusted_code
 
     if method_up == "GET":
         if clean_path == "/health":
@@ -195,7 +220,7 @@ def dispatch_http_request(
             return HTTPStatus.NOT_FOUND, {"error": "NotFound", "message": f"Unknown POST endpoint: {clean_path}"}
         req_body = body or {}
         if not allow_local_paths:
-            path_keys = ("file_path", "before_path", "after_path", "receipt_path")
+            path_keys = ("file_path", "before_path", "after_path", "receipt_path", "file_paths")
             bad_keys = [k for k in path_keys if req_body.get(k)]
             if clean_path == "/v1/rank" and isinstance(req_body.get("candidates"), list):
                 if any(isinstance(c, dict) and c.get("file_path") for c in req_body["candidates"]):
@@ -212,6 +237,16 @@ def dispatch_http_request(
                         "Pass inline 'code', 'before_code'/'after_code', 'candidates', or 'receipt' instead."
                     ),
                 }
+        allowed, reason = validate_remote_code_execution(
+            clean_path, req_body, allow_untrusted_code=exec_allowed
+        )
+        if not allowed:
+            return HTTPStatus.FORBIDDEN, {
+                "error": "RemoteCodeExecutionDisabled",
+                "message": reason,
+            }
+        if not exec_allowed and clean_path == "/v1/kernel/analyze":
+            req_body = {**req_body, "run_ptxas": False}
         try:
             if clean_path in TRACE_ROUTES:
                 with TRACE_LOCK, contextlib.redirect_stdout(io.StringIO()):
@@ -242,6 +277,8 @@ class _GpudynoHTTPHandler(BaseHTTPRequestHandler):
     static_root: Path | None = None
     serve_static: bool = True
     allow_local_paths: bool = True
+    allow_untrusted_code: bool = True
+    rate_limiter: SlidingWindowRateLimiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60.0)
 
     def _send_json(
         self,
@@ -350,6 +387,17 @@ class _GpudynoHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         t0 = time.perf_counter()
         clean = urlparse(self.path).path.rstrip("/") or "/"
+        client_ip = (
+            self.headers.get("Fly-Client-IP")
+            or (self.headers.get("X-Forwarded-For", "").split(",")[0].strip() if self.headers.get("X-Forwarded-For") else "")
+            or (self.client_address[0] if self.client_address else "unknown")
+        )
+        if not self.rate_limiter.allow(client_ip):
+            self._send_json(
+                HTTPStatus.TOO_MANY_REQUESTS,
+                {"error": "RateLimitExceeded", "message": "Too many requests; retry after 60 seconds."},
+            )
+            return
         length = int(self.headers.get("Content-Length", "0") or "0")
         if length > MAX_POST_BYTES:
             self._send_json(
@@ -360,6 +408,13 @@ class _GpudynoHTTPHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length > 0 else b"{}"
 
         if clean == "/mcp":
+            if not validate_mcp_origin(self.headers.get("Origin")):
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"error": "InvalidOrigin", "message": "Origin header is not permitted for /mcp."},
+                    extra_headers={"MCP-Protocol-Version": DEFAULT_PROTOCOL_VERSION},
+                )
+                return
             try:
                 body = json.loads(raw.decode("utf-8"))
             except Exception as exc:
@@ -369,7 +424,9 @@ class _GpudynoHTTPHandler(BaseHTTPRequestHandler):
                     extra_headers={"MCP-Protocol-Version": DEFAULT_PROTOCOL_VERSION},
                 )
                 return
-            status, payload, proto_ver = dispatch_mcp_http(body)
+            status, payload, proto_ver = dispatch_mcp_http(
+                body, allow_untrusted_code=self.allow_untrusted_code
+            )
             mcp_method = body.get("method") if isinstance(body, dict) else "batch"
             mcp_tool = body.get("params", {}).get("name") if isinstance(body, dict) and isinstance(body.get("params"), dict) else None
             is_err = isinstance(payload, dict) and (
@@ -397,7 +454,11 @@ class _GpudynoHTTPHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": "InvalidJSON", "message": str(exc)})
             return
         status, payload = dispatch_http_request(
-            "POST", self.path, body, allow_local_paths=self.allow_local_paths
+            "POST",
+            self.path,
+            body,
+            allow_local_paths=self.allow_local_paths,
+            allow_untrusted_code=self.allow_untrusted_code,
         )
         ev: dict[str, Any] = {
             "method": "POST",
@@ -452,10 +513,11 @@ def create_http_server(
     class _BoundHandler(_GpudynoHTTPHandler):
         pass
 
+    is_local = host in ("127.0.0.1", "localhost", "::1")
     _BoundHandler.static_root = static_root
     _BoundHandler.serve_static = serve_static
-    _BoundHandler.allow_local_paths = (
-        host in ("127.0.0.1", "localhost", "::1") if allow_local_paths is None else allow_local_paths
-    )
+    _BoundHandler.allow_local_paths = is_local if allow_local_paths is None else allow_local_paths
+    _BoundHandler.allow_untrusted_code = _BoundHandler.allow_local_paths
+    _BoundHandler.rate_limiter = SlidingWindowRateLimiter(max_requests=60, window_seconds=60.0)
     _prewarm_torch_async()
     return ThreadingHTTPServer((host, port), _BoundHandler)

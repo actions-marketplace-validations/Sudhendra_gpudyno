@@ -44,6 +44,17 @@ from .diff import GatePolicy, diff_files, render_pr_markdown
 from .dryrun import dryrun_file
 from .hardware import H100_SXM, H200_SXM, SPECS
 from .ir_features import extract_kernel_ir_features
+from .jit import (
+    analyze_traffic_jsonl,
+    compile_traffic_draft,
+    create_jit_proxy_server,
+    generate_ed25519_keypair,
+    generate_synthetic_domain_trace,
+    render_dyno_markdown,
+    trigger_proxy_swap,
+    verify_jit_endpoints,
+    verify_receipt_integrity,
+)
 from .mcp_server import GpudynoMCPServer, get_client_config_snippets
 from .ranker import evaluate_phase5_gate, evaluate_same_shape_ranking, kendall_tau_b, rank_source_files
 from .serving_sim import ServingSimConfig, simulate_llm_serving_sla, simulate_serving_8xh200, translate_proxy_to_judge
@@ -53,11 +64,16 @@ from .verifier import certify_receipt, compare_against_receipt, write_verify_scr
 
 app = typer.Typer(
     name="gpudyno",
-    help="NVIDIA H200 SXM workload simulator, sizing tool, and bare-metal calibration suite.",
+    help="Traffic-Compiled LLM JIT Compiler, GPU pre-flight verifier, and bare-metal calibration suite.",
     no_args_is_help=True,
 )
 predict_app = typer.Typer(help="Simulate an individual H200 SXM operator (gemm, attention, moe, elementwise, allreduce).")
 app.add_typer(predict_app, name="predict")
+jit_app = typer.Typer(
+    help="LLM JIT Compiler: capture live traffic, compile lossless EAGLE-3 draft heads, and dyno-verify speedup.",
+    no_args_is_help=True,
+)
+app.add_typer(jit_app, name="jit")
 
 console = Console(highlight=False)
 
@@ -414,10 +430,14 @@ def cmd_diff(
     if rep.verdict == "ABSTAIN":
         console.print(
             f"  verdict      [yellow]ABSTAIN[/yellow] (delta {rep.symmetric_diff_pct:.1f}% is inside "
-            f"{rep.noise_floor_pct:.0f}% H200 hardware noise; run paired A/B on real GPU."
+            f"{rep.noise_floor_pct:.0f}% {gpu.upper()} hardware noise; run paired A/B on real GPU)."
+        )
+    elif rep.verdict == "STATIC_ESTIMATE_ONLY":
+        console.print(
+            "  verdict      [yellow]STATIC_ESTIMATE_ONLY[/yellow] (AST fallback only; runtime execution did not occur)."
         )
     elif rep.verdict == "OOM_REGRESSION":
-        console.print("  verdict      [red]OOM_REGRESSION[/red] (candidate exceeds H200 VRAM ceiling).")
+        console.print(f"  verdict      [red]OOM_REGRESSION[/red] (candidate exceeds {gpu.upper()} VRAM ceiling).")
     else:
         console.print(
             f"  verdict      [green]{rep.verdict}[/green] ({rep.symmetric_diff_pct:.1f}% predicted delta; safe to prune slower candidate offline)."
@@ -1214,6 +1234,418 @@ def cmd_compare(
         f"  summary      mape={rep['mape_pct']:.2f}%  median_ape={rep['median_ape_pct']:.2f}%  "
         f"kendall_tau={rep['kendall_tau']:.3f}  ci_coverage={rep['ci_coverage_pct']:.1f}%"
     )
+
+
+# ---------------------------------------------------------------------------
+# LLM JIT Compiler (`gpudyno jit ...`)
+# ---------------------------------------------------------------------------
+
+
+@jit_app.command("proxy")
+def cmd_jit_proxy(
+    upstream: str = typer.Option("http://127.0.0.1:30000", "--upstream", "-u", help="Upstream vLLM or SGLang OpenAI base URL"),
+    out: Path = typer.Option(Path("traces/traffic.jsonl"), "--out", "-o", help="Output JSONL path for captured live traffic"),
+    host: str = typer.Option("127.0.0.1", "--host"),
+    port: int = typer.Option(8080, "--port", "-p"),
+    redact: bool = typer.Option(False, "--redact", help="Scrub API keys, bearer tokens, emails, and phone numbers before logging"),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help="Target model name for live JIT readiness stats"),
+    gpu: str = typer.Option("h200", "--gpu", help="Target GPU SKU for VRAM/breakeven estimation"),
+    dtype: str = typer.Option("fp8", "--dtype", help="Target weight dtype (bf16, fp8, nvfp4)"),
+) -> None:
+    """Start a drop-in OpenAI-compatible traffic capture proxy in front of vLLM or SGLang."""
+    srv, _ = create_jit_proxy_server(
+        upstream_url=upstream,
+        output_jsonl=out,
+        host=host,
+        port=port,
+        redact=redact,
+        target_model=model,
+        gpu_key=gpu,
+        dtype=dtype,
+    )
+    console.print(f"[bold]gpudyno jit proxy[/bold] listening on http://{host}:{port} -> {upstream}")
+    console.print(f"  trace_out    {out.resolve()}  [dim](redact={redact})[/dim]")
+    console.print(f"  live_status  http://{host}:{port}/_gpudyno/status")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        srv.shutdown()
+
+
+@jit_app.command("analyze")
+def cmd_jit_analyze(
+    trace: Path = typer.Argument(..., exists=True, help="Captured traffic JSONL file"),
+    model: Optional[str] = typer.Option(None, "--model", "-m", help="Target model override"),
+    gpu: str = typer.Option("h200", "--gpu", help="Target GPU SKU (h200, h100, b200, a100, l40s)"),
+    dtype: str = typer.Option("fp8", "--dtype", help="Target model dtype (bf16, fp8, nvfp4)"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Analyze captured traffic for measured predictability, decode regime, and deterministic VRAM fit."""
+    rep = analyze_traffic_jsonl(trace, target_model=model, gpu_key=gpu, dtype=dtype)
+    if json_out:
+        typer.echo(json.dumps(rep.to_dict(), indent=2))
+        return
+
+    rcol = {"READY": "green", "NEED_MORE_SAMPLES": "yellow", "LOW_GAIN_EXPECTED": "yellow", "VRAM_OOM": "red"}.get(
+        rep.jit_readiness, "white"
+    )
+    console.print(
+        f"[bold]{rep.target_model}[/bold] ({rep.dtype.upper()} on {rep.gpu_key.upper()})  "
+        f"[{rcol}]{rep.jit_readiness}[/{rcol}]  [dim]({rep.evidence_level})[/dim]"
+    )
+    console.print(
+        f"  traffic      valid={rep.valid_requests}/{rep.total_requests}  "
+        f"prompt={rep.mean_prompt_tokens:.0f} tok  output={rep.mean_completion_tokens:.0f} tok (p95={rep.p95_completion_tokens:.0f})  "
+        f"regime={rep.regime}"
+    )
+    console.print(
+        f"  structure    trigram_pred={rep.output_trigram_predictability*100:.1f}%  "
+        f"code/json={rep.json_or_code_ratio*100:.1f}%  prefix_reuse={rep.prefix_reuse_ratio*100:.1f}%  "
+        f"est_conc={rep.estimated_concurrency:.1f}"
+    )
+    vram_flag = "[green]FITS[/green]" if rep.draft_fits_vram else "[red]OOM[/red]"
+    console.print(
+        f"  vram         target={rep.target_weights_gb:.1f}GB + eagle3_draft={rep.eagle3_draft_gb:.1f}GB "
+        f"/ {rep.gpu_vram_gb:.0f}GB ({vram_flag})"
+    )
+    for rec in rep.recommendations:
+        console.print(f"  [dim]-[/dim] {rec}")
+
+
+@jit_app.command("compile")
+def cmd_jit_compile(
+    trace: Path = typer.Argument(..., exists=True, help="Captured traffic JSONL file"),
+    target_model: str = typer.Option(..., "--target-model", "-m", help="Target HF model ID (e.g. Qwen/Qwen3-8B)"),
+    out_dir: Path = typer.Option(Path("jit_build"), "--out-dir", "-o", help="Output directory for split, scripts, and draft weights"),
+    engine: str = typer.Option("sglang", "--engine", help="Serving engine: sglang or vllm"),
+    adapt_mode: str = typer.Option("lora", "--adapt-mode", help="Online adaptation mode: lora or full_draft"),
+    gpu: str = typer.Option("l40s", "--gpu", help="Target GPU SKU"),
+    dtype: str = typer.Option("bf16", "--dtype", help="Target weight dtype"),
+    holdout_ratio: float = typer.Option(0.20, "--holdout-ratio", help="Leak-proof holdout fraction (0.05..0.50)"),
+    epochs: int = typer.Option(3, "--epochs"),
+    lr: float = typer.Option(1e-4, "--lr"),
+    steps: int = typer.Option(5, "--spec-steps", help="Number of speculative draft steps K"),
+    ttt_steps: int = typer.Option(5, "--ttt-steps", help="Unrolled TTT training steps T"),
+    lora_rank: int = typer.Option(32, "--lora-rank", help="LoRA rank when adapt_mode=lora"),
+    kl_anchor: float = typer.Option(0.1, "--kl-anchor", help="Base-drafter KL anti-forgetting anchor weight"),
+    generic_draft: Optional[str] = typer.Option(None, "--generic-draft", help="Optional generic EAGLE-3 HF checkpoint for 3-way eval"),
+    replay_jsonl: Optional[Path] = typer.Option(None, "--replay-jsonl", exists=True, help="Optional general-chat replay JSONL to wire into the emitted adapt command"),
+    vocab_remap: bool = typer.Option(True, "--vocab-remap/--no-vocab-remap", help="Enable JIT Draft-Vocab Remapping (default ON)"),
+    allow_oom_override: bool = typer.Option(False, "--allow-oom-override", help="Allow multi-GPU builds that exceed 1-GPU VRAM"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Build a leak-proof 80/20 split, scaling-law slices, and native OnlineEAGLE3Adapter workspace."""
+    res = compile_traffic_draft(
+        traffic_jsonl=trace,
+        out_dir=out_dir,
+        target_model=target_model,
+        engine=engine,
+        adapt_mode=adapt_mode,
+        gpu_key=gpu,
+        dtype=dtype,
+        holdout_ratio=holdout_ratio,
+        epochs=epochs,
+        learning_rate=lr,
+        num_speculative_tokens=steps,
+        ttt_steps=ttt_steps,
+        lora_rank=lora_rank,
+        kl_anchor_weight=kl_anchor,
+        generic_draft_model=generic_draft,
+        replay_jsonl=replay_jsonl,
+        enable_vocab_remap=vocab_remap,
+        allow_oom_override=allow_oom_override,
+    )
+    if json_out:
+        typer.echo(json.dumps(res.to_dict(), indent=2))
+        if res.status in ("VRAM_OOM", "EXECUTED_FAILED"):
+            raise typer.Exit(1)
+        return
+
+    scol = {"WORKSPACE_READY": "green", "EXECUTED_OK": "green", "VRAM_OOM": "red", "EXECUTED_FAILED": "red"}.get(res.status, "white")
+    sm = res.split_manifest
+    console.print(f"[bold]gpudyno jit compile[/bold]  [{scol}]{res.status}[/{scol}]  [dim]({res.out_dir})[/dim]")
+    console.print(
+        f"  target       {res.target_model} ({res.dtype.upper()} on {res.gpu_key.upper()})  "
+        f"engine={res.engine}  mode={res.adapt_mode}"
+    )
+    console.print(
+        f"  split        train={sm['train_count']} ({sm['train_groups']} groups)  "
+        f"holdout={sm['holdout_count']} ({sm['holdout_groups']} groups)  overlap={sm['group_overlap_count']}  "
+        f"holdout_sha256={sm['holdout_sha256'][:16]}..."
+    )
+    console.print(f"  adapt_cmd    {res.commands['adapt']}")
+    console.print(f"  verify_cmd   {res.files['verify_script']}")
+    for n in res.notes:
+        console.print(f"  [dim]-[/dim] {n}")
+    if res.status in ("VRAM_OOM", "EXECUTED_FAILED"):
+        raise typer.Exit(1)
+
+
+@jit_app.command("adapt")
+def cmd_jit_adapt(
+    target_model: str = typer.Option(..., "--target-model", "-m", help="Frozen target HF model ID or local path"),
+    base_draft: str = typer.Option(..., "--base-draft", "-b", help="Base pre-trained EAGLE-3 HF repo ID or local path"),
+    train_jsonl: Path = typer.Option(..., "--train-jsonl", "-t", exists=True, help="Leak-proof train.jsonl from `gpudyno jit compile`"),
+    out_dir: Path = typer.Option(Path("compiled_draft"), "--out-dir", "-o", help="Output directory for merged native safetensors checkpoint"),
+    replay_jsonl: Optional[Path] = typer.Option(None, "--replay-jsonl", exists=True, help="Optional general-chat replay JSONL for anti-forgetting"),
+    mode: str = typer.Option("lora", "--mode", help="Adaptation mode: lora or full_draft"),
+    lora_rank: int = typer.Option(32, "--lora-rank"),
+    lora_alpha: float = typer.Option(64.0, "--lora-alpha"),
+    lora_lm_head: bool = typer.Option(False, "--lora-lm-head", help="Also inject LoRA into draft lm_head"),
+    ttt_steps: int = typer.Option(5, "--ttt-steps", help="Unrolled TTT training steps T"),
+    depth_decay: float = typer.Option(0.8, "--depth-decay", help="Geometric decay weight per TTT depth"),
+    kl_anchor: float = typer.Option(0.1, "--kl-anchor", help="Base-drafter KL anti-forgetting anchor weight"),
+    epochs: int = typer.Option(3, "--epochs"),
+    lr: float = typer.Option(1e-4, "--lr"),
+    batch_size: int = typer.Option(2, "--batch-size"),
+    grad_accum: int = typer.Option(4, "--grad-accum"),
+    max_seq_len: int = typer.Option(2048, "--max-seq-len"),
+    max_samples: Optional[int] = typer.Option(None, "--max-samples", help="Optional cap on training samples for fast smoke tests"),
+    cache_features: Optional[Path] = typer.Option(None, "--cache-features", help="Directory to cache extracted target hidden states for fast sweeps"),
+    disable_thinking: bool = typer.Option(False, "--disable-thinking", help="Pass enable_thinking=False to apply_chat_template (e.g. Qwen3 non-thinking traffic)"),
+    vocab_remap: bool = typer.Option(True, "--vocab-remap/--no-vocab-remap", help="JIT Draft-Vocab Remapping (default ON): replace cold unused d2t/t2d slots with hot domain OOV tokens"),
+    max_remap_tokens: int = typer.Option(2048, "--max-remap-tokens", help="Max cold draft-vocab slots to remap when --vocab-remap is enabled"),
+    min_oov_freq: int = typer.Option(2, "--min-oov-freq", help="Minimum train frequency for an OOV token to be promoted"),
+    dtype: str = typer.Option("bfloat16", "--dtype"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Run native PyTorch/CUDA `OnlineEAGLE3Adapter` TTT KL adaptation and export zero-overhead safetensors."""
+    from .jit.online_trainer import OnlineAdaptConfig, run_online_eagle3_adaptation
+
+    cfg = OnlineAdaptConfig(
+        adapt_mode=mode,
+        lora_rank=lora_rank,
+        lora_alpha=lora_alpha,
+        lora_include_lm_head=lora_lm_head or vocab_remap,
+        ttt_steps=ttt_steps,
+        depth_decay=depth_decay,
+        kl_anchor_weight=kl_anchor,
+        epochs=epochs,
+        learning_rate=lr,
+        batch_size=batch_size,
+        grad_accum_steps=grad_accum,
+        max_seq_len=max_seq_len,
+        cache_features_dir=str(cache_features) if cache_features is not None else None,
+        enable_thinking=False if disable_thinking else None,
+        enable_vocab_remap=vocab_remap,
+        max_remap_tokens=max_remap_tokens,
+        min_oov_freq=min_oov_freq,
+    )
+    rep = run_online_eagle3_adaptation(
+        target_model_path=target_model,
+        base_draft_path=base_draft,
+        train_jsonl=train_jsonl,
+        out_dir=out_dir,
+        config=cfg,
+        replay_jsonl=replay_jsonl,
+        max_samples=max_samples,
+        dtype=dtype,
+    )
+    if json_out:
+        typer.echo(json.dumps(rep.to_dict(), indent=2))
+        return
+    vc = rep.vocab_coverage
+    last_ep = rep.epoch_metrics[-1] if rep.epoch_metrics else {}
+    console.print(f"[bold]gpudyno jit adapt[/bold]  [green]{rep.status}[/green]  [dim]({out_dir.resolve()})[/dim]")
+    console.print(
+        f"  params       trainable={rep.trainable_params:,} / {rep.total_params:,}  "
+        f"mode={rep.adapt_mode}  wall={rep.total_wall_s:.1f}s"
+    )
+    console.print(
+        f"  t2d_vocab    coverage={vc['t2d_token_coverage']*100:.2f}%  "
+        f"oov_rate={vc['oov_token_rate']*100:.2f}%  prob_mass={vc['mean_retained_prob_mass']*100:.2f}%"
+    )
+    if last_ep:
+        console.print(
+            f"  final_epoch  ttt_kl={last_ep['mean_ttt_kl']:.4f}  anchor_kl={last_ep['mean_anchor_kl']:.4f}  "
+            f"depth_acc={[round(a, 3) for a in last_ep['depth_top1_acc']]}  accept_proxy={last_ep['expected_accept_len_proxy']:.2f}"
+        )
+
+
+@jit_app.command("verify")
+def cmd_jit_verify(
+    holdout: Path = typer.Option(..., "--holdout", exists=True, help="Frozen holdout.jsonl from `gpudyno jit compile`"),
+    stock: str = typer.Option(..., "--stock", help="Baseline stock serving OpenAI base URL"),
+    compiled: str = typer.Option(..., "--compiled", help="JIT traffic-compiled EAGLE-3 OpenAI base URL"),
+    generic: Optional[str] = typer.Option(None, "--generic", help="Optional generic off-the-shelf EAGLE-3 OpenAI base URL"),
+    split_manifest: Optional[Path] = typer.Option(None, "--split-manifest", exists=True, help="Frozen split_manifest.json to verify holdout SHA-256"),
+    gpu: str = typer.Option("h200", "--gpu", help="GPU SKU for $/1M token cost calculation"),
+    rate_per_hr: Optional[float] = typer.Option(None, "--rate-per-hr", help="Override GPU hourly USD rate"),
+    model: Optional[str] = typer.Option(None, "--model", help="Override model ID sent to endpoints"),
+    max_requests: int = typer.Option(50, "--max-requests", help="Max holdout prompts to evaluate"),
+    max_tokens: Optional[int] = typer.Option(None, "--max-tokens", help="Override max_tokens per prompt"),
+    logprobs: bool = typer.Option(False, "--logprobs", help="Request top-5 logprobs for symmetric KL parity audit"),
+    disable_thinking: bool = typer.Option(False, "--disable-thinking", help="Send chat_template_kwargs={enable_thinking: false} for Qwen3"),
+    min_gain_floor: float = typer.Option(0.03, "--min-gain-floor", help="Minimum lower-95%-CI gain to clear noise floor"),
+    max_p95_ttft_ms: Optional[float] = typer.Option(None, "--max-p95-ttft-ms", help="Hard p95 TTFT SLA gate (ms)"),
+    max_p95_tpot_ms: Optional[float] = typer.Option(None, "--max-p95-tpot-ms", help="Hard p95 TPOT SLA gate (ms)"),
+    stock_hw: Optional[Path] = typer.Option(None, "--stock-hw", exists=True, help="Optional hardware cert receipt for stock node"),
+    compiled_hw: Optional[Path] = typer.Option(None, "--compiled-hw", exists=True, help="Optional hardware cert receipt for compiled node"),
+    sign_key: Optional[Path] = typer.Option(None, "--sign-key", exists=True, help="Optional Ed25519 private key PEM to sign receipt"),
+    out: Optional[Path] = typer.Option(None, "--out", "-o", help="Write signed JSON dyno receipt"),
+    md_out: Optional[Path] = typer.Option(None, "--md-out", help="Write shareable Markdown dyno verification card"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Run interleaved lossless parity + hardware-normalized dyno verification on frozen holdout traffic."""
+    rep = verify_jit_endpoints(
+        holdout_jsonl=holdout,
+        stock_url=stock,
+        compiled_url=compiled,
+        generic_url=generic,
+        split_manifest_path=split_manifest,
+        gpu_key=gpu,
+        hourly_rate_usd=rate_per_hr,
+        model_override=model,
+        max_requests=max_requests,
+        max_tokens_override=max_tokens,
+        request_logprobs=logprobs,
+        min_gain_floor=min_gain_floor,
+        max_p95_ttft_ms=max_p95_ttft_ms,
+        max_p95_tpot_ms=max_p95_tpot_ms,
+        stock_hw_receipt=stock_hw,
+        compiled_hw_receipt=compiled_hw,
+        sign_key_path=sign_key,
+        chat_template_kwargs={"enable_thinking": False} if disable_thinking else None,
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(rep, indent=2), encoding="utf-8")
+    if md_out is not None:
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        md_out.write_text(render_dyno_markdown(rep), encoding="utf-8")
+
+    if json_out:
+        typer.echo(json.dumps(rep, indent=2))
+        if rep["verdict"] in ("HOLDOUT_INTEGRITY_FAILED", "NODE_DRIFT_INVALID", "LOSSLESS_PARITY_FAILED", "SLA_BREACHED"):
+            raise typer.Exit(1)
+        return
+
+    vcol = {
+        "VERIFIED_SPEEDUP": "green",
+        "NO_GAIN_ABSTAIN": "yellow",
+        "LOSSLESS_PARITY_FAILED": "red",
+        "SLA_BREACHED": "red",
+        "NODE_DRIFT_INVALID": "red",
+        "HOLDOUT_INTEGRITY_FAILED": "red",
+    }.get(rep["verdict"], "white")
+    console.print(f"[bold]gpudyno jit verify[/bold]  [{vcol}]{rep['verdict']}[/{vcol}]")
+    sp = rep["speedup"]["jit_vs_stock"]
+    par = rep["lossless_parity"]["jit_compiled_vs_stock"]
+    console.print(
+        f"  speedup      {sp['median_speedup_x']:.2f}x vs stock  "
+        f"[dim](95% bootstrap CI {sp['ci95_low_x']:.2f}x .. {sp['ci95_high_x']:.2f}x, n={sp['n_pairs']})[/dim]"
+    )
+    console.print(
+        f"  parity       greedy={par['exact_greedy_match_rate']*100:.1f}%  "
+        f"prefix={par['mean_common_prefix_ratio']*100:.1f}%  len_ratio={par['mean_output_len_ratio']:.3f}  passed={par['passed']}"
+    )
+    t = _tbl("Paired Holdout Verification")
+    t.add_column("ARM")
+    t.add_column("TOK/S", justify="right")
+    t.add_column("P95 TTFT", justify="right")
+    t.add_column("P95 TPOT", justify="right")
+    t.add_column("ACCEPT LEN", justify="right")
+    t.add_column("$/1M TOK", justify="right")
+    for k in ("stock", "generic_eagle3", "jit_compiled"):
+        if k not in rep["arms"]:
+            continue
+        a = rep["arms"][k]
+        tau = f"{a['mean_accept_length']:.2f}" if a.get("mean_accept_length") is not None else ("1.00" if k == "stock" else "-")
+        cost = f"${a['cost_per_1m_output_tokens_usd']:.3f}" if a.get("cost_per_1m_output_tokens_usd") is not None else "-"
+        t.add_row(k, f"{a['mean_tok_s']:.1f}", f"{a['p95_ttft_ms']:.1f} ms", f"{a['p95_tpot_ms']:.2f} ms", tau, cost)
+    console.print(t)
+    for r in rep["verdict_reasons"]:
+        console.print(f"  [dim]-[/dim] {r}")
+    if rep["verdict"] in ("HOLDOUT_INTEGRITY_FAILED", "NODE_DRIFT_INVALID", "LOSSLESS_PARITY_FAILED", "SLA_BREACHED"):
+        raise typer.Exit(1)
+
+
+@jit_app.command("swap")
+def cmd_jit_swap(
+    proxy: str = typer.Option("http://127.0.0.1:8080", "--proxy", help="Running `gpudyno jit proxy` base URL"),
+    to: str = typer.Option(..., "--to", help="Green upstream serving URL to hot-swap traffic onto"),
+    label: str = typer.Option("jit_compiled", "--label", help="Human-readable label for the new active upstream"),
+    health_check: bool = typer.Option(True, "--health-check/--no-health-check", help="Verify `/health` or `/v1/models` on Green before flipping traffic"),
+    drain_timeout: float = typer.Option(30.0, "--drain-timeout", help="Max seconds to drain in-flight Blue SSE streams"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Zero-downtime Blue/Green hot-swap of a running `gpudyno jit proxy` onto a compiled upstream."""
+    try:
+        rcpt = trigger_proxy_swap(
+            proxy_url=proxy,
+            new_upstream_url=to,
+            label=label,
+            health_check=health_check,
+            drain_timeout_s=drain_timeout,
+        )
+    except Exception as exc:
+        if json_out:
+            typer.echo(json.dumps({"status": "swap_failed", "proxy_url": proxy, "to_url": to, "error": str(exc)}, indent=2))
+        else:
+            console.print(f"[red]gpudyno jit swap failed:[/red] {exc}")
+        raise typer.Exit(1)
+
+    if json_out:
+        typer.echo(json.dumps(rcpt.to_dict(), indent=2))
+        return
+
+    dcol = "green" if rcpt.drained_cleanly else "yellow"
+    console.print(
+        f"[bold]gpudyno jit swap[/bold]  [green]{rcpt.status.upper()}[/green]  "
+        f"[dim](gen={rcpt.generation} | {rcpt.from_url} -> {rcpt.to_url})[/dim]"
+    )
+    console.print(
+        f"  health       {rcpt.health_check}   label={rcpt.to_label}"
+    )
+    console.print(
+        f"  drain        [{dcol}]clean={rcpt.drained_cleanly}[/{dcol}]   "
+        f"inflight_at_swap={rcpt.inflight_on_old_at_swap}   remaining={rcpt.remaining_inflight_after_drain}   "
+        f"drain_ms={rcpt.drain_ms:.2f}"
+    )
+
+
+@jit_app.command("keygen")
+def cmd_jit_keygen(
+    out: Path = typer.Option(Path("gpudyno_ed25519.pem"), "--out", "-o", help="Private key PEM output path"),
+    pub: Optional[Path] = typer.Option(None, "--pub", help="Optional public key PEM output path"),
+) -> None:
+    """Generate an Ed25519 keypair for tamper-evident gpudyno receipt signing."""
+    priv_p, pub_p = generate_ed25519_keypair(out, pub)
+    console.print(f"[green]generated Ed25519 keypair[/green]  private={priv_p.resolve()}  public={pub_p.resolve()}")
+
+
+@jit_app.command("check-receipt")
+def cmd_jit_check_receipt(
+    receipt: Path = typer.Argument(..., exists=True, help="JSON dyno receipt to verify"),
+    pubkey: Optional[Path] = typer.Option(None, "--pubkey", exists=True, help="Optional expected Ed25519 public key PEM"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
+    """Verify canonical SHA-256 integrity and Ed25519 signature on a gpudyno receipt."""
+    raw = json.loads(receipt.read_text(encoding="utf-8"))
+    pub_pem = pubkey.read_text(encoding="utf-8") if pubkey is not None else None
+    res = verify_receipt_integrity(raw, expected_public_key_pem=pub_pem)
+    if json_out:
+        typer.echo(json.dumps(res, indent=2))
+    else:
+        console.print(
+            f"  digest_valid={res['digest_valid']}  signing_mode={res['signing_mode']}  "
+            f"ed25519_valid={res['ed25519_signature_valid']}  trusted_key_match={res['trusted_key_match']}"
+        )
+    bad = (not res["digest_valid"]) or (res["ed25519_signature_valid"] is False) or (res["trusted_key_match"] is False)
+    if bad:
+        raise typer.Exit(1)
+
+
+@jit_app.command("synth-trace")
+def cmd_jit_synth_trace(
+    out: Path = typer.Option(Path("traces/coding_agent.jsonl"), "--out", "-o"),
+    domain: str = typer.Option("coding_agent", "--domain", help="coding_agent, json_tools, or sql_analytics"),
+    count: int = typer.Option(120, "--count", "-n"),
+    model: str = typer.Option("meta-llama/Llama-3.3-70B-Instruct", "--model", "-m"),
+) -> None:
+    """Generate a structured domain traffic JSONL trace for offline testing & smoke runs."""
+    p = generate_synthetic_domain_trace(out, domain=domain, count=count, model=model)
+    console.print(f"[green]wrote {count} {domain} records[/green] -> {p.resolve()}")
 
 
 if __name__ == "__main__":

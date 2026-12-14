@@ -100,7 +100,7 @@ def _select_hopper_gemm_tile(m: int, n: int, k: int, dtype: str, sm_count: int =
 
 
 def _make_ci(pred_us: float, base_rel_sd: float, node_class: str, hw: H200Spec) -> tuple[float, float]:
-    """Compute realistic 95% prediction interval combining model uncertainty & fleet noise."""
+    """Compute estimated uncertainty band combining model uncertainty & fleet noise."""
     node_sd = hw.noise_cross_container_sd if node_class == "any" else hw.noise_same_container_sd
     total_sd = math.hypot(base_rel_sd, node_sd)
     half = 1.96 * total_sd * pred_us
@@ -340,6 +340,7 @@ def simulate_attention(
     dtype: str = "bf16",
     kv_dtype: str = "fp8",
     sliding_window: int | None = None,
+    is_causal: bool | None = None,
     use_graph: bool = True,
     power_limit_w: float | None = None,
     node_class: str = "normal",
@@ -357,8 +358,13 @@ def simulate_attention(
     q_bytes = hw.dtype_bytes(dtype)
     kv_bytes = hw.dtype_bytes(kv_dtype)
 
-    # Causal prefill halves effective attention area when q_len == eff_kv
-    causal_factor = 0.5 if (q_len > 16 and abs(q_len - eff_kv) <= 64) else 1.0
+    # Causal prefill halves effective attention area when q_len == eff_kv; respect explicit is_causal when given.
+    if is_causal is True:
+        causal_factor = 0.5 if q_len > 1 else 1.0
+    elif is_causal is False:
+        causal_factor = 1.0
+    else:
+        causal_factor = 0.5 if (q_len > 16 and abs(q_len - eff_kv) <= 64) else 1.0
     total_flops = 4.0 * batch * n_q_heads * q_len * eff_kv * head_dim * causal_factor
 
     bytes_q = batch * n_q_heads * q_len * head_dim * q_bytes

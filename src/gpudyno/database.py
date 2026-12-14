@@ -23,9 +23,10 @@ import statistics
 from pathlib import Path
 from typing import Any
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "gpudyno.db"
-DEFAULT_OKC_ROOT = Path("/Users/sudhendrakambhamettu/Desktop/projects/open_kernel_challenge")
-DEFAULT_OGPU_LEDGER = Path.home() / ".ogpu" / "ledger.db"
+_REPO_DB = Path(__file__).resolve().parents[2] / "data" / "gpudyno.db"
+DEFAULT_DB_PATH = Path(os.environ.get("GPUDYNO_DB_PATH", str(_REPO_DB if _REPO_DB.parent.exists() else Path.home() / ".gpudyno" / "gpudyno.db")))
+DEFAULT_OKC_ROOT = Path(os.environ.get("GPUDYNO_OKC_ROOT", str(Path.cwd())))
+DEFAULT_OGPU_LEDGER = Path(os.environ.get("GPUDYNO_OGPU_LEDGER", str(Path.home() / ".ogpu" / "ledger.db")))
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS receipts (

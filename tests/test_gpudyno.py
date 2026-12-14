@@ -227,7 +227,7 @@ def test_dryrun_python_and_cuda_and_diff(tmp_path: Path):
 
     rdiff = runner.invoke(app, ["diff", str(py_a), str(py_b)])
     assert rdiff.exit_code == 0
-    assert "PREFER" in rdiff.stdout
+    assert "STATIC_ESTIMATE_ONLY" in rdiff.stdout
 
 
 def test_faketensor_dryrun_crash_fusion_and_backward():

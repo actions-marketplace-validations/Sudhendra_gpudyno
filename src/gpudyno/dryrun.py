@@ -33,7 +33,7 @@ from .analytical import (
     simulate_elementwise,
     simulate_gemm,
 )
-from .hardware import DEFAULT_HOURLY_RATES, H100_SXM, H200_SXM, H200Spec
+from .hardware import DEFAULT_HOURLY_RATES, H100_SXM, H200_SXM, H200Spec, default_rate_for, spec_key_for
 from .tracer import FusionOpportunity, torch_available, trace_pytorch_file
 
 
@@ -49,7 +49,7 @@ class DetectedOp:
 class DryRunReport:
     file_path: str
     file_kind: str  # "python_pytorch", "python_triton", "cuda_ptx"
-    status: str  # "OK", "OOM", "CRASH_DETECTED"
+    status: str  # "OK", "OOM", "CRASH_DETECTED", "STATIC_ESTIMATE"
     trace_mode: str  # "pytorch_faketensor", "ast_fallback", "ptxas_compiled", "static_source_only"
     ops: list[DetectedOp]
     total_us: float
@@ -62,6 +62,11 @@ class DryRunReport:
     steps: int
     est_run_seconds: float
     est_cost_usd: float
+    target_gpu: str = "h200"
+    fits_target: bool = True
+    evidence_level: str = "faketensor"  # "faketensor" | "static_estimate" | "ptxas_compiled"
+    coverage: str = "full"  # "full" | "partial" | "none"
+    unknown_ops: list[str] = field(default_factory=list)
     entry_used: str = ""
     vram_breakdown_gb: dict[str, float] = field(default_factory=dict)
     fusion_opportunities: list[FusionOpportunity] = field(default_factory=list)
@@ -79,11 +84,17 @@ class DryRunReport:
             "kind": self.file_kind,
             "status": self.status,
             "trace_mode": self.trace_mode,
+            "evidence_level": self.evidence_level,
+            "coverage": self.coverage,
+            "unknown_ops": self.unknown_ops,
+            "target_gpu": self.target_gpu,
             "entry_used": self.entry_used,
             "total_us": round(self.total_us, 2),
+            "uncertainty_band_us": [round(self.ci_low_us, 2), round(self.ci_high_us, 2)],
             "ci_95_us": [round(self.ci_low_us, 2), round(self.ci_high_us, 2)],
             "vram_gb": round(self.vram_gb, 3),
             "vram_breakdown_gb": {k: round(v, 3) for k, v in self.vram_breakdown_gb.items()},
+            "fits_target": self.fits_target,
             "fits_h200_141gb": self.fits_h200,
             "fits_h100_80gb": self.fits_h100,
             "primary_bottleneck": self.primary_bottleneck,
@@ -375,20 +386,25 @@ def dryrun_file(
 ) -> DryRunReport:
     """Dry-run a .py (PyTorch/Triton) or .cu/.ptx file on CPU and predict H200 behavior."""
     p = Path(file_path)
-    rate = rate_per_hr if rate_per_hr is not None else DEFAULT_HOURLY_RATES["h200"]
+    gpu_key = spec_key_for(hw)
+    rate = rate_per_hr if rate_per_hr is not None else default_rate_for(hw)
 
     if p.suffix.lower() in (".cu", ".cuh", ".ptx", ".cpp"):
         res = _dryrun_cuda(p, dtype, m, n, k, hw)
         ops = res["ops"]
         total_us = sum(o.sim.predicted_us for o in ops)
-        ci_lo = sum(o.sim.ci_low_us for o in ops)
-        ci_hi = sum(o.sim.ci_high_us for o in ops)
+        # Combine per-op uncertainty bands in quadrature + 3.5% model-level systematic floor (consistent with Python path)
+        quad_var = sum(((o.sim.ci_high_us - o.sim.predicted_us) ** 2) for o in ops)
+        half_ci = (quad_var ** 0.5) + 0.035 * total_us
+        ci_lo = max(0.1, total_us - half_ci) if ops else 0.0
+        ci_hi = (total_us + half_ci) if ops else 0.0
         vram_gb = res["vram_gb"]
-        fits_h200 = vram_gb <= hw.hbm_capacity_gb * 0.94
+        fits_target = vram_gb <= hw.hbm_capacity_gb * 0.94
         fits_h100 = vram_gb <= H100_SXM.hbm_capacity_gb * 0.94
-        status = res["status"] if res["status"] != "OK" else ("OK" if fits_h200 else "OOM")
+        status = res["status"] if res["status"] != "OK" else ("OK" if fits_target else "OOM")
         bottleneck = max(ops, key=lambda o: o.sim.predicted_us).sim.bottleneck if ops else "STATIC_ONLY"
         est_sec = (total_us * steps) / 1e6
+        ev_level = "ptxas_compiled" if res["trace_mode"] == "ptxas_compiled" else "static_estimate"
         return DryRunReport(
             file_path=str(p),
             file_kind=res["kind"],
@@ -399,12 +415,16 @@ def dryrun_file(
             ci_low_us=ci_lo,
             ci_high_us=ci_hi,
             vram_gb=vram_gb,
-            fits_h200=fits_h200,
+            fits_h200=fits_target,
             fits_h100=fits_h100,
             primary_bottleneck=bottleneck,
             steps=steps,
             est_run_seconds=est_sec,
             est_cost_usd=(est_sec / 3600.0) * rate,
+            target_gpu=gpu_key,
+            fits_target=fits_target,
+            evidence_level=ev_level,
+            coverage="partial" if not ops else "full",
             sm90a_score=res["sm90a_score"],
             ptxas=res["ptxas"],
             crash_type=res["crash_type"],
@@ -447,6 +467,10 @@ def dryrun_file(
                 steps=steps,
                 est_run_seconds=0.0,
                 est_cost_usd=0.0,
+                target_gpu=gpu_key,
+                fits_target=True,
+                evidence_level="faketensor",
+                coverage="none",
                 entry_used=tr.entry_used,
                 crash_type=tr.crash_type,
                 crash_message=tr.crash_message,
@@ -456,31 +480,36 @@ def dryrun_file(
         if tr.status == "OK" and tr.ops:
             ops = [DetectedOp(o.label, o.op_type, o.sim, o.vram_mb) for o in tr.ops]
             total_us = sum(o.sim.predicted_us for o in ops)
-            # Combine per-op CIs in quadrature (independent errors) + 3.5% model-level systematic floor
+            # Combine per-op uncertainty bands in quadrature + 3.5% model-level systematic floor
             quad_var = sum(((o.sim.ci_high_us - o.sim.predicted_us) ** 2) for o in ops)
             half_ci = (quad_var ** 0.5) + 0.035 * total_us
             ci_lo = max(0.1, total_us - half_ci)
             ci_hi = total_us + half_ci
-            fits_h200 = tr.total_vram_gb <= hw.hbm_capacity_gb * 0.94
+            fits_target = tr.total_vram_gb <= hw.hbm_capacity_gb * 0.94
             fits_h100 = tr.total_vram_gb <= H100_SXM.hbm_capacity_gb * 0.94
             bottleneck = max(ops, key=lambda o: o.sim.predicted_us).sim.bottleneck
             est_sec = (total_us * steps) / 1e6
             return DryRunReport(
                 file_path=str(p),
                 file_kind="python_pytorch",
-                status="OK" if fits_h200 else "OOM",
+                status="OK" if fits_target else "OOM",
                 trace_mode=tr.trace_mode,
                 ops=ops,
                 total_us=total_us,
                 ci_low_us=ci_lo,
                 ci_high_us=ci_hi,
                 vram_gb=tr.total_vram_gb,
-                fits_h200=fits_h200,
+                fits_h200=fits_target,
                 fits_h100=fits_h100,
                 primary_bottleneck=bottleneck,
                 steps=steps,
                 est_run_seconds=est_sec,
                 est_cost_usd=(est_sec / 3600.0) * rate,
+                target_gpu=gpu_key,
+                fits_target=fits_target,
+                evidence_level="faketensor",
+                coverage=tr.coverage,
+                unknown_ops=tr.unknown_ops,
                 entry_used=tr.entry_used,
                 vram_breakdown_gb={
                     "weights": tr.weights_gb,
@@ -505,29 +534,45 @@ def dryrun_file(
 
     kind, ops, vram_gb, score, hazards, notes = _dryrun_python_ast_fallback(p, dtype, batch, seq, m, n, k, hw)
     notes.insert(0, fallback_reason)
+    if not is_triton:
+        notes.append(
+            "Static AST estimate only: PyTorch FakeTensor execution did not run, so runtime shape/dtype "
+            "crashes and live activation VRAM were NOT verified. Install CPU PyTorch (`uvx --with torch gpudyno ...`)."
+        )
     total_us = sum(o.sim.predicted_us for o in ops)
     ci_lo = sum(o.sim.ci_low_us for o in ops)
     ci_hi = sum(o.sim.ci_high_us for o in ops)
     bottleneck = max(ops, key=lambda o: o.sim.predicted_us).sim.bottleneck if ops else "UNKNOWN"
-    fits_h200 = vram_gb <= hw.hbm_capacity_gb * 0.94
+    fits_target = vram_gb <= hw.hbm_capacity_gb * 0.94
     fits_h100 = vram_gb <= H100_SXM.hbm_capacity_gb * 0.94
     est_sec = (total_us * steps) / 1e6
+    # Never issue an "OK" runtime validation verdict for non-Triton AST fallback!
+    if not fits_target:
+        ast_status = "OOM"
+    elif is_triton:
+        ast_status = "OK"
+    else:
+        ast_status = "STATIC_ESTIMATE"
     return DryRunReport(
         file_path=str(p),
         file_kind=kind,
-        status="OK" if fits_h200 else "OOM",
+        status=ast_status,
         trace_mode="ast_fallback",
         ops=ops,
         total_us=total_us,
         ci_low_us=ci_lo,
         ci_high_us=ci_hi,
         vram_gb=vram_gb,
-        fits_h200=fits_h200,
+        fits_h200=fits_target,
         fits_h100=fits_h100,
         primary_bottleneck=bottleneck,
         steps=steps,
         est_run_seconds=est_sec,
         est_cost_usd=(est_sec / 3600.0) * rate,
+        target_gpu=gpu_key,
+        fits_target=fits_target,
+        evidence_level="static_estimate",
+        coverage="partial" if ops else "none",
         sm90a_score=score,
         hazards=hazards,
         notes=notes,

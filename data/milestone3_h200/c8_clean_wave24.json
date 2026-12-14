@@ -1,0 +1,73 @@
+{
+  "created_utc": "2026-12-14T15:50:54.539100+00:00",
+  "wall_s": 761.8,
+  "estimated_gpu_usd": 1.0559,
+  "c8_crossover_row": {
+    "concurrency": 8,
+    "wave_n": 24,
+    "stock_agg_tok_s": 347.75,
+    "generic_agg_tok_s": 643.65,
+    "jit_agg_tok_s": 846.22,
+    "stock_p50_tpot_ms": 20.644,
+    "generic_p50_tpot_ms": 9.395,
+    "jit_p50_tpot_ms": 7.953,
+    "generic_tau": 3.166,
+    "jit_tau": 4.032,
+    "jit_vs_stock_agg_x": 2.433,
+    "jit_vs_stock_tpot_x": 2.596,
+    "jit_vs_generic_agg_x": 1.315,
+    "jit_vs_generic_gain_pct": 31.47,
+    "stock_usd_per_1m": 3.9859,
+    "jit_usd_per_1m": 1.638
+  },
+  "raw_points": {
+    "stock": {
+      "arm_name": "stock_70b_fp8",
+      "concurrency": 8,
+      "requests_sent": 24,
+      "requests_ok": 24,
+      "wall_s": 13.633,
+      "total_output_tokens": 4741,
+      "aggregate_tok_s": 347.75,
+      "per_user_mean_tok_s": 44.43,
+      "p50_tpot_ms": 20.644,
+      "p95_tpot_ms": 21.271,
+      "p50_ttft_ms": 96.087,
+      "usd_per_1m_output_tokens": 3.9859,
+      "mean_accept_length": 0.0,
+      "spec_accept_rate": 0.0
+    },
+    "generic_eagle3": {
+      "arm_name": "b1_generic_k5",
+      "concurrency": 8,
+      "requests_sent": 24,
+      "requests_ok": 24,
+      "wall_s": 7.384,
+      "total_output_tokens": 4753,
+      "aggregate_tok_s": 643.65,
+      "per_user_mean_tok_s": 93.26,
+      "p50_tpot_ms": 9.395,
+      "p95_tpot_ms": 13.294,
+      "p50_ttft_ms": 95.935,
+      "usd_per_1m_output_tokens": 2.1535,
+      "mean_accept_length": 3.166,
+      "spec_accept_rate": 0.4332
+    },
+    "jit_coding_N3000": {
+      "arm_name": "jit_coding_N3000",
+      "concurrency": 8,
+      "requests_sent": 24,
+      "requests_ok": 24,
+      "wall_s": 5.624,
+      "total_output_tokens": 4759,
+      "aggregate_tok_s": 846.22,
+      "per_user_mean_tok_s": 120.5,
+      "p50_tpot_ms": 7.953,
+      "p95_tpot_ms": 10.373,
+      "p50_ttft_ms": 87.504,
+      "usd_per_1m_output_tokens": 1.638,
+      "mean_accept_length": 4.032,
+      "spec_accept_rate": 0.6064
+    }
+  }
+}

@@ -1043,13 +1043,19 @@ def certify_receipt(receipt_path: Path | str) -> dict[str, Any]:
             else:
                 checks.append({"name": "network_io", "status": "PASS", "value": f"{net_dl:.1f} MB/s", "threshold": ">= 100 MB/s"})
 
-    # Final Verdict & Grade (SKU-aware)
+    # Final Verdict & Grade (SKU-aware; fail closed when core hardware measurements are missing)
     node_class = data.get("node_class", "normal")
     lbl = prof["label"]
     hbm_warn = prof["hbm_warn_tb_s"]
+    has_gpu_identity = bool(machine.get("gpu_name") or data.get("gpu_key"))
+    has_core_measurements = (hbm_peak is not None) or (plim is not None and sm_max is not None)
     if failures or node_class == "slow":
         verdict = "LEMON"
         grade = "LEMON (Slow / Throttled / Defective Node)"
+    elif not has_gpu_identity or not has_core_measurements:
+        verdict = "INSUFFICIENT_EVIDENCE"
+        grade = "INCOMPLETE (Missing required GPU identity or hardware probe measurements)"
+        warnings.append("Receipt lacks required hardware probe measurements (memory bandwidth or power/clock telemetry).")
     elif warnings:
         verdict = "DEGRADED"
         grade = "B (Degraded / Partial Warning)"
@@ -1065,18 +1071,23 @@ def certify_receipt(receipt_path: Path | str) -> dict[str, Any]:
         refund_summary = (
             f"gpudyno Node Certificate: LEMON on {gpu_id}. "
             f"Failures: {'; '.join(failures) or 'classified slow node'}. "
-            f"Receipt SHA-256: {computed_sha[:16]}."
+            f"Integrity SHA-256: {computed_sha[:16]}."
+        )
+    elif verdict == "INSUFFICIENT_EVIDENCE":
+        refund_summary = (
+            f"gpudyno Node Certificate: INSUFFICIENT_EVIDENCE on {gpu_id}. "
+            f"Receipt is missing required hardware probe measurements. Integrity SHA-256: {computed_sha[:16]}."
         )
     elif verdict == "DEGRADED":
         refund_summary = (
             f"gpudyno Node Certificate: DEGRADED on {gpu_id}. "
             f"Warnings: {'; '.join(warnings)}. "
-            f"Receipt SHA-256: {computed_sha[:16]}."
+            f"Integrity SHA-256: {computed_sha[:16]}."
         )
     else:
         refund_summary = (
             f"gpudyno Node Certificate: PASS ({grade}) on {gpu_id}. "
-            f"All hardware, thermal, and I/O checks passed. Receipt SHA-256: {computed_sha[:16]}."
+            f"All measured hardware, thermal, and I/O checks passed. Integrity SHA-256: {computed_sha[:16]}."
         )
 
     return {
@@ -1087,6 +1098,7 @@ def certify_receipt(receipt_path: Path | str) -> dict[str, Any]:
         "node_class": node_class,
         "machine": machine,
         "receipt_sha256": computed_sha,
+        "digest_valid": signature_valid,
         "signature_valid": signature_valid,
         "checks": checks,
         "failures": failures,
@@ -1105,6 +1117,18 @@ def _simulate_transformer_block_item(
     from .dryrun import dryrun_file
     from .tracer import torch_available
 
+    # Strictly coerce and validate all integer dims + dtype to prevent code injection via untrusted JSON receipts
+    batch_i = max(1, min(1024, int(bm["batch"])))
+    seq_i = max(1, min(131072, int(bm["seq"])))
+    h_i = max(1, min(65536, int(bm["hidden"])))
+    inter_i = max(1, min(262144, int(bm["inter"])))
+    qh_i = max(1, min(512, int(bm["n_q_heads"])))
+    kvh_i = max(1, min(512, int(bm["n_kv_heads"])))
+    hd_i = max(1, min(1024, int(bm["head_dim"])))
+    dt_clean = str(bm.get("dtype", "bf16")).lower()
+    if dt_clean not in ("bf16", "fp16", "fp8", "fp32"):
+        dt_clean = "bf16"
+
     if torch_available():
         fused = bool(bm.get("fused_norm", True))
         src = (
@@ -1112,9 +1136,9 @@ def _simulate_transformer_block_item(
             "class Model(nn.Module):\n"
             "    def __init__(self):\n"
             "        super().__init__()\n"
-            f"        self.n_q_heads, self.n_kv_heads, self.head_dim = {bm['n_q_heads']}, {bm['n_kv_heads']}, {bm['head_dim']}\n"
+            f"        self.n_q_heads, self.n_kv_heads, self.head_dim = {qh_i}, {kvh_i}, {hd_i}\n"
             f"        self.fused = {fused!r}\n"
-            f"        h, inter = {bm['hidden']}, {bm['inter']}\n"
+            f"        h, inter = {h_i}, {inter_i}\n"
             "        self.norm1_w = nn.Parameter(torch.ones(h))\n"
             "        self.norm2_w = nn.Parameter(torch.ones(h))\n"
             "        self.qkv = nn.Linear(h, (self.n_q_heads + 2 * self.n_kv_heads) * self.head_dim, bias=False)\n"
@@ -1141,12 +1165,12 @@ def _simulate_transformer_block_item(
             "        h2 = self._norm(x, self.norm2_w)\n"
             "        g, u = self.gate_up(h2).chunk(2, dim=-1)\n"
             "        return x + self.down(F.silu(g) * u)\n"
-            f"def get_inputs(): return [torch.randn({bm['batch']}, {bm['seq']}, {bm['hidden']}, dtype=torch.bfloat16)]\n"
+            f"def get_inputs(): return [torch.randn({batch_i}, {seq_i}, {h_i}, dtype=torch.bfloat16)]\n"
         )
         with tempfile.TemporaryDirectory() as td:
             fp = Path(td) / "bench_block.py"
             fp.write_text(src)
-            rep = dryrun_file(fp, dtype=bm.get("dtype", "bf16"), hw=hw)
+            rep = dryrun_file(fp, dtype=dt_clean, hw=hw)
             return rep.total_us, rep.ci_low_us, rep.ci_high_us, f"{rep.primary_bottleneck} (FakeTensor)"
 
     m = int(bm["batch"]) * int(bm["seq"])

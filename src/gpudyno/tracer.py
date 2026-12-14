@@ -23,6 +23,7 @@ import sys
 import threading
 import traceback
 import warnings
+import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -82,6 +83,8 @@ class TraceResult:
     crash_message: str | None = None
     crash_location: str | None = None
     entry_used: str = ""
+    unknown_ops: list[str] = field(default_factory=list)
+    coverage: str = "full"  # "full" | "partial"
     notes: list[str] = field(default_factory=list)
 
 
@@ -546,29 +549,53 @@ def trace_pytorch_file(
         "last_output_bytes": 0,
         "live_act_bytes": 0,
         "peak_act_bytes": 0,
-        "seen_storages": set(),
-        "storage_refs": [],  # Keep FakeTensor storage handles alive for trace duration to prevent GC id() reuse
+        "live_storages": {},  # storage_key -> nbytes (decremented via weakref.finalize on free)
+        "persistent_storages": set(),  # weights/buffers/inputs already accounted for separately
+        "unknown_ops": [],
     }
+
+    def _storage_key_and_obj(t: Any) -> tuple[int, Any, int]:
+        try:
+            st = t.untyped_storage()
+            skey = int(getattr(st, "_cdata", id(st)))
+            sbytes = int(st.nbytes()) if hasattr(st, "nbytes") else 0
+            return skey, st, (sbytes if sbytes > 0 else _tensor_nbytes(t))
+        except Exception:
+            return id(t), t, _tensor_nbytes(t)
+
+    def _mark_persistent(tensors: list[Any]) -> None:
+        for t in tensors:
+            if isinstance(t, torch.Tensor):
+                skey, _, _ = _storage_key_and_obj(t)
+                state["persistent_storages"].add(skey)
+
+    def _reset_act_tracker() -> None:
+        state["peak_act_bytes"] = 0
+        state["live_act_bytes"] = 0
+        state["live_storages"].clear()
 
     def _account_vram(tensors: list[Any], is_recording: bool) -> None:
         if not is_recording:
             return
+        live_map: dict[int, int] = state["live_storages"]
+        persistent: set[int] = state["persistent_storages"]
         for t in tensors:
-            nb = _tensor_nbytes(t)
-            if nb <= 0:
+            skey, st, nb = _storage_key_and_obj(t)
+            if nb <= 0 or skey in persistent or skey in live_map:
                 continue
+            live_map[skey] = nb
+            state["live_act_bytes"] += nb
+            if state["live_act_bytes"] > state["peak_act_bytes"]:
+                state["peak_act_bytes"] = state["live_act_bytes"]
+
+            def _on_free(k: int = skey, n: int = nb, lm: dict[int, int] = live_map, st_dict: dict[str, Any] = state) -> None:
+                if lm.pop(k, None) is not None:
+                    st_dict["live_act_bytes"] = max(0, st_dict["live_act_bytes"] - n)
+
             try:
-                st = t.untyped_storage()
-                sid = id(st)
-            except Exception:
-                st = t
-                sid = id(t)
-            if sid not in state["seen_storages"]:
-                state["seen_storages"].add(sid)
-                state["storage_refs"].append(st)
-                state["live_act_bytes"] += nb
-                if state["live_act_bytes"] > state["peak_act_bytes"]:
-                    state["peak_act_bytes"] = state["live_act_bytes"]
+                weakref.finalize(st, _on_free)
+            except TypeError:
+                pass
 
     def _is_l2_warm(read_bytes: int) -> bool:
         # Inter-op activation reuse: if previous op's output was small enough to stay resident in H200 L2 (60 MiB)
@@ -620,6 +647,13 @@ def trace_pytorch_file(
                     b_sz, qh, kvh, ql, kvl, hd = 1, 1, 1, q.shape[-2], k_t.shape[-2], q.shape[-1]
                 dt_q = _dtype_str_from_torch(q.dtype)
                 dt_kv = _dtype_str_from_torch(k_t.dtype)
+                is_causal_arg = kwargs.get("is_causal")
+                if is_causal_arg is None and len(args) >= 6:
+                    is_causal_arg = bool(args[5])
+                elif is_causal_arg is not None:
+                    is_causal_arg = bool(is_causal_arg)
+                else:
+                    is_causal_arg = False
                 sim = simulate_attention(
                     batch=int(b_sz),
                     q_len=int(ql),
@@ -629,6 +663,7 @@ def trace_pytorch_file(
                     head_dim=int(hd),
                     dtype=dt_q,
                     kv_dtype=dt_kv,
+                    is_causal=is_causal_arg,
                     use_graph=use_graph,
                     hw=hw,
                 )
@@ -792,7 +827,33 @@ def trace_pytorch_file(
                         fusible=True,
                     )
                 )
-            elif short in _ELEMENTWISE_OPS or (in_bytes + out_bytes) > 0:
+            elif short in ("convolution", "_convolution", "mkldnn_convolution") and len(args) >= 2 and isinstance(args[0], torch.Tensor) and isinstance(args[1], torch.Tensor):
+                # Model N-D convolution as implicit GEMM (M = B * prod(out_spatial), N = C_out, K = (C_in/groups) * prod(kernel_spatial))
+                x_t, w_t = args[0], args[1]
+                out_t0 = out_tensors[0] if out_tensors else x_t
+                groups = int(args[8]) if len(args) >= 9 and isinstance(args[8], int) and args[8] > 0 else 1
+                b_dim = int(out_t0.shape[0]) if out_t0.ndim >= 2 else 1
+                c_out = int(w_t.shape[0])
+                c_in_per_g = max(1, int(w_t.shape[1]))
+                k_spatial = math.prod(int(d) for d in w_t.shape[2:]) if w_t.ndim > 2 else 1
+                out_spatial = math.prod(int(d) for d in out_t0.shape[2:]) if out_t0.ndim > 2 else 1
+                m_dim = max(1, b_dim * out_spatial)
+                n_dim = max(1, c_out // max(1, groups))
+                k_dim = max(1, c_in_per_g * k_spatial)
+                dt = _dtype_str_from_torch(x_t.dtype)
+                sim = simulate_gemm(m=m_dim, n=n_dim, k=k_dim, batch=groups, dtype=dt, use_graph=use_graph, cold_l2=True, hw=hw)
+                ops.append(
+                    TracedOp(
+                        label=f"conv({tuple(x_t.shape)} * {tuple(w_t.shape)}, {dt})",
+                        op_type="conv",
+                        sim=sim,
+                        bytes_read=in_bytes,
+                        bytes_write=out_bytes,
+                        vram_mb=out_bytes / 1e6,
+                        fusible=False,
+                    )
+                )
+            elif short in _ELEMENTWISE_OPS:
                 warm = _is_l2_warm(in_bytes)
                 sim = simulate_elementwise(
                     bytes_read=max(in_bytes, 1),
@@ -812,6 +873,30 @@ def trace_pytorch_file(
                         bytes_write=out_bytes,
                         vram_mb=out_bytes / 1e6,
                         fusible=True,
+                    )
+                )
+            elif (in_bytes + out_bytes) > 0:
+                # Unrecognized op: do NOT misclassify as fusible elementwise; mark partial coverage transparently
+                state["unknown_ops"].append(f"aten.{short}")
+                warm = _is_l2_warm(in_bytes)
+                sim = simulate_elementwise(
+                    bytes_read=max(in_bytes, 1),
+                    bytes_write=max(out_bytes, 1),
+                    is_reduction=False,
+                    use_graph=use_graph,
+                    cold_l2=not warm,
+                    hw=hw,
+                )
+                shp = tuple(out_tensors[0].shape) if out_tensors else (tuple(in_tensors[0].shape) if in_tensors else ())
+                ops.append(
+                    TracedOp(
+                        label=f"aten.{short}({shp}) [unmodeled]",
+                        op_type="unknown",
+                        sim=sim,
+                        bytes_read=in_bytes,
+                        bytes_write=out_bytes,
+                        vram_mb=out_bytes / 1e6,
+                        fusible=False,
                     )
                 )
 
@@ -851,10 +936,7 @@ def trace_pytorch_file(
                     # 2. If explicit --entry requested, run it cleanly
                     if entry and callable(ns.get(entry)):
                         ops.clear()
-                        state["peak_act_bytes"] = 0
-                        state["live_act_bytes"] = 0
-                        state["seen_storages"].clear()
-                        state["storage_refs"].clear()
+                        _reset_act_tracker()
                         state["recording"] = True
                         entry_used = f"{entry}()"
                         ns[entry]()
@@ -885,9 +967,9 @@ def trace_pytorch_file(
                             else:
                                 model = target_cls(*init_args)
                             model = model.to(device="cpu", dtype=target_dtype)
-                            weights_bytes = sum(_tensor_nbytes(t) for t in model.parameters()) + sum(
-                                _tensor_nbytes(b) for b in model.buffers()
-                            )
+                            model_params = list(model.parameters()) + list(model.buffers())
+                            _mark_persistent(model_params)
+                            weights_bytes = sum(_tensor_nbytes(t) for t in model_params)
 
                             if input_shape:
                                 inputs = parse_input_shapes(input_shape, torch, target_dtype, requires_grad=backward)
@@ -907,6 +989,11 @@ def trace_pytorch_file(
                                     moved_inputs.append(inp)
                                 inputs = moved_inputs
                                 entry_used = f"{target_cls.__name__}.forward(*get_inputs())"
+                                if batch_override is not None or seq_override is not None:
+                                    notes.append(
+                                        "Note: get_inputs() defined in script took precedence over --batch/--seq; "
+                                        "pass --shape to override input tensor dimensions explicitly."
+                                    )
                             else:
                                 # Detect if first submodule is an Embedding (expects integer token IDs!)
                                 first_emb = next((m for m in model.modules() if isinstance(m, nn.Embedding)), None)
@@ -933,11 +1020,9 @@ def trace_pytorch_file(
                                     if isinstance(inp, torch.Tensor) and inp.is_floating_point():
                                         inp.requires_grad_(True)
 
+                            _mark_persistent(inputs)
                             inputs_bytes = sum(_tensor_nbytes(t) for t in inputs if isinstance(t, torch.Tensor))
-                            state["peak_act_bytes"] = 0
-                            state["live_act_bytes"] = 0
-                            state["seen_storages"].clear()
-                            state["storage_refs"].clear()
+                            _reset_act_tracker()
                             state["recording"] = True
                             ctx = contextlib.nullcontext() if backward else torch.no_grad()
                             with ctx:
@@ -1022,6 +1107,14 @@ def trace_pytorch_file(
     ovh_gb = 0.5 + 0.08 * (w_gb + in_gb + act_gb + opt_gb)
     total_vram_gb = w_gb + in_gb + act_gb + opt_gb + ovh_gb
 
+    uniq_unknown = sorted(set(state["unknown_ops"]))
+    cov = "partial" if uniq_unknown else "full"
+    if uniq_unknown:
+        notes.append(
+            f"Partial operator coverage: {len(uniq_unknown)} unmodeled ATen op(s) "
+            f"({', '.join(uniq_unknown[:5])}) used bandwidth-only fallback and were excluded from fusion detection."
+        )
+
     return TraceResult(
         status="OK",
         trace_mode="pytorch_faketensor",
@@ -1034,5 +1127,7 @@ def trace_pytorch_file(
         total_vram_gb=total_vram_gb,
         fusion_opportunities=fusion_opps,
         entry_used=entry_used,
+        unknown_ops=uniq_unknown,
+        coverage=cov,
         notes=notes,
     )

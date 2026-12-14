@@ -1,0 +1,152 @@
+{
+  "status": "ADAPTED_OK",
+  "created_utc": "2026-12-14T06:37:36.424060+00:00",
+  "adapt_mode": "lora",
+  "device": "cuda",
+  "trainable_params": 3342336,
+  "total_params": 402866176,
+  "num_train_samples": 400,
+  "num_replay_samples": 0,
+  "total_wall_s": 60.312,
+  "config": {
+    "adapt_mode": "lora",
+    "lora_rank": 32,
+    "lora_alpha": 64.0,
+    "lora_dropout": 0.0,
+    "lora_include_lm_head": false,
+    "lora_targets": [
+      "fc",
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "ttt_steps": 5,
+    "depth_decay": 0.8,
+    "kl_anchor_weight": 0.1,
+    "anchor_on_replay_only": false,
+    "learning_rate": 0.0002,
+    "weight_decay": 0.01,
+    "epochs": 3,
+    "batch_size": 2,
+    "grad_accum_steps": 4,
+    "max_seq_len": 1024,
+    "warmup_ratio": 0.05,
+    "max_grad_norm": 1.0,
+    "target_topk": 64,
+    "replay_ratio": 0.15,
+    "cache_features_dir": "/workspace/m1_run/feature_cache",
+    "enable_thinking": false,
+    "seed": 42
+  },
+  "vocab_coverage": {
+    "supervised_tokens": 31423,
+    "tokens_in_t2d": 29591,
+    "t2d_token_coverage": 0.941699,
+    "mean_retained_prob_mass": 0.941655,
+    "oov_token_rate": 0.058301
+  },
+  "epoch_metrics": [
+    {
+      "epoch": 1,
+      "steps": 200,
+      "mean_total_loss": 1.697952,
+      "mean_ttt_kl": 1.554552,
+      "mean_anchor_kl": 1.433996,
+      "depth_kl": [
+        1.216333,
+        1.502138,
+        1.667937,
+        1.808986,
+        1.987447
+      ],
+      "depth_top1_acc": [
+        0.765911,
+        0.713178,
+        0.684357,
+        0.665359,
+        0.634682
+      ],
+      "expected_accept_len_proxy": 3.1467,
+      "wall_s": 17.333
+    },
+    {
+      "epoch": 2,
+      "steps": 200,
+      "mean_total_loss": 1.15977,
+      "mean_ttt_kl": 1.00166,
+      "mean_anchor_kl": 1.581097,
+      "depth_kl": [
+        0.833357,
+        0.977008,
+        1.053733,
+        1.125629,
+        1.224377
+      ],
+      "depth_top1_acc": [
+        0.820518,
+        0.787551,
+        0.770304,
+        0.755169,
+        0.739548
+      ],
+      "expected_accept_len_proxy": 3.6371,
+      "wall_s": 18.146
+    },
+    {
+      "epoch": 3,
+      "steps": 200,
+      "mean_total_loss": 1.018028,
+      "mean_ttt_kl": 0.857107,
+      "mean_anchor_kl": 1.609216,
+      "depth_kl": [
+        0.727134,
+        0.829469,
+        0.890007,
+        0.955128,
+        1.054468
+      ],
+      "depth_top1_acc": [
+        0.841845,
+        0.814871,
+        0.801125,
+        0.788296,
+        0.769342
+      ],
+      "expected_accept_len_proxy": 3.8651,
+      "wall_s": 18.289
+    }
+  ],
+  "export_report": {
+    "out_dir": "/workspace/m1_run/jit_build/compiled_draft",
+    "weights_file": "/workspace/m1_run/jit_build/compiled_draft/model.safetensors",
+    "config_file": "/workspace/m1_run/jit_build/compiled_draft/config.json",
+    "tensor_count": 15,
+    "keys_match_source": true,
+    "shapes_match_source": true,
+    "dtypes_match_source": true,
+    "d2t_preserved": true,
+    "t2d_preserved": true,
+    "non_finite_tensors": [],
+    "exported_keys": [
+      "d2t",
+      "fc.weight",
+      "lm_head.weight",
+      "midlayer.hidden_norm.weight",
+      "midlayer.input_layernorm.weight",
+      "midlayer.mlp.down_proj.weight",
+      "midlayer.mlp.gate_proj.weight",
+      "midlayer.mlp.up_proj.weight",
+      "midlayer.post_attention_layernorm.weight",
+      "midlayer.self_attn.k_proj.weight",
+      "midlayer.self_attn.o_proj.weight",
+      "midlayer.self_attn.q_proj.weight",
+      "midlayer.self_attn.v_proj.weight",
+      "norm.weight",
+      "t2d"
+    ]
+  }
+}

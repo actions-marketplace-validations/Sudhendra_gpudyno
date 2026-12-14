@@ -1,0 +1,18 @@
+{
+  "source_path": "/workspace/m2_run/coding_onpolicy.jsonl",
+  "created_utc": "2026-12-14T07:53:59.691022+00:00",
+  "total_valid_records": 1500,
+  "train_count": 1200,
+  "holdout_count": 300,
+  "holdout_ratio": 0.2,
+  "train_groups": 1200,
+  "holdout_groups": 300,
+  "group_overlap_count": 0,
+  "holdout_sha256": "5e3a100ab8d8041b8b10538153499d2e1e7b6d97dfe89ff6f73b96e9e8b7e72d",
+  "train_sha256": "2dee6383662c3bbfcd8a5ce31194df52f6b4ba9bd14562438c11b2f4b8d3eae9",
+  "scaling_slices": {
+    "n_500": 500,
+    "n_1000": 1000,
+    "n_1200_all": 1200
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "schema_version": "gpudyno.jit.dyno_receipt.v1",
+  "created_utc": "2026-12-14T11:01:09.782178+00:00",
+  "evidence_level": "SILICON_VERIFIED_REAL_GPU",
+  "suite": "json_tools",
+  "variant": "lora_remap_K5",
+  "verdict": "VERIFIED_SPEEDUP",
+  "verdict_reasons": [
+    "JIT(lora_remap, K=5) vs Stock: 3.709x",
+    "JIT vs B1(K=5): 2.003x (+76.7% tok/s)",
+    "JIT vs B1_alpaca_aligned(K=5): 1.997x (+65.0% pure domain tok/s)"
+  ],
+  "gpu_key": "a100",
+  "hourly_rate_usd": 2.19,
+  "holdout": {
+    "path": "/workspace/m25_run/build_json_tools/holdout.jsonl",
+    "sha256": "f989dd58e5af2713cb52a45da818c3e959aa7b6096eb95851a6bd25ef8f8a200",
+    "prompts_evaluated": 30,
+    "integrity_verified": true,
+    "split_manifest_path": "/workspace/m25_run/build_json_tools/split_manifest.json"
+  },
+  "hardware_normalization": {
+    "factor": 1.0,
+    "drift_pct": 0.0,
+    "stock_grade": "A (Full-Speed A100 SXM4)",
+    "compiled_grade": "A (Full-Speed A100 SXM4)"
+  },
+  "arms": {
+    "stock": {
+      "arm_name": "stock",
+      "endpoint": "http://127.0.0.1:30000",
+      "requests_completed": 30,
+      "requests_failed": 0,
+      "total_output_tokens": 861,
+      "total_wall_s": 9.766,
+      "mean_tok_s": 88.16,
+      "p50_ttft_ms": 30.86,
+      "p95_ttft_ms": 32.63,
+      "p99_ttft_ms": 40.29,
+      "p50_tpot_ms": 10.657,
+      "p95_tpot_ms": 10.852,
+      "p99_tpot_ms": 10.934,
+      "mean_accept_length": 0.0,
+      "spec_accept_rate": 0.0,
+      "prefix_cache_hit_rate": 0.5026,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 6.9002,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed A100 SXM4)"
+    },
+    "generic_eagle3": {
+      "arm_name": "b1_generic_k5",
+      "endpoint": "http://127.0.0.1:30001",
+      "requests_completed": 30,
+      "requests_failed": 0,
+      "total_output_tokens": 861,
+      "total_wall_s": 6.188,
+      "mean_tok_s": 139.15,
+      "p50_ttft_ms": 35.62,
+      "p95_ttft_ms": 37.56,
+      "p99_ttft_ms": 44.99,
+      "p50_tpot_ms": 6.262,
+      "p95_tpot_ms": 8.096,
+      "p99_tpot_ms": 8.261,
+      "mean_accept_length": 2.4,
+      "spec_accept_rate": 0.28,
+      "prefix_cache_hit_rate": 0.4974,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 4.3718,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed A100 SXM4)"
+    },
+    "b1_alpaca_aligned": {
+      "arm_name": "b1_alpaca_aligned_k5",
+      "endpoint": "http://127.0.0.1:30001",
+      "requests_completed": 30,
+      "requests_failed": 0,
+      "total_output_tokens": 861,
+      "total_wall_s": 5.777,
+      "mean_tok_s": 149.03,
+      "p50_ttft_ms": 35.78,
+      "p95_ttft_ms": 37.17,
+      "p99_ttft_ms": 44.5,
+      "p50_tpot_ms": 5.712,
+      "p95_tpot_ms": 7.092,
+      "p99_tpot_ms": 7.376,
+      "mean_accept_length": 2.65,
+      "spec_accept_rate": 0.33,
+      "prefix_cache_hit_rate": 0.4974,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 4.082,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed A100 SXM4)"
+    },
+    "jit_compiled": {
+      "arm_name": "jit_json_tools__lora_remap",
+      "endpoint": "http://127.0.0.1:30002",
+      "requests_completed": 30,
+      "requests_failed": 0,
+      "total_output_tokens": 864,
+      "total_wall_s": 3.514,
+      "mean_tok_s": 245.88,
+      "p50_ttft_ms": 35.23,
+      "p95_ttft_ms": 38.78,
+      "p99_ttft_ms": 44.03,
+      "p50_tpot_ms": 2.856,
+      "p95_tpot_ms": 3.708,
+      "p99_tpot_ms": 4.767,
+      "mean_accept_length": 4.675,
+      "spec_accept_rate": 0.735,
+      "prefix_cache_hit_rate": 0.4974,
+      "preemptions_delta": 0.0,
+      "cost_per_1m_output_tokens_usd": 2.4741,
+      "hw_probe_ratio": 1.0,
+      "hw_grade": "A (Full-Speed A100 SXM4)"
+    }
+  },
+  "lossless_parity": {
+    "jit_compiled_vs_stock": {
+      "prompts_checked": 30,
+      "exact_greedy_match_count": 29,
+      "exact_greedy_match_rate": 0.9667,
+      "mean_common_prefix_ratio": 0.9902,
+      "mean_output_len_ratio": 1.0034,
+      "finish_reason_match_rate": 1.0,
+      "mean_topk_logprob_kl": null,
+      "max_topk_logprob_kl": null,
+      "passed": true,
+      "failure_reasons": []
+    },
+    "generic_eagle3_vs_stock": {
+      "prompts_checked": 30,
+      "exact_greedy_match_count": 30,
+      "exact_greedy_match_rate": 1.0,
+      "mean_common_prefix_ratio": 1.0,
+      "mean_output_len_ratio": 1.0,
+      "finish_reason_match_rate": 1.0,
+      "mean_topk_logprob_kl": null,
+      "max_topk_logprob_kl": null,
+      "passed": true,
+      "failure_reasons": []
+    }
+  },
+  "speedup": {
+    "jit_vs_stock": {
+      "n_pairs": 30,
+      "median_speedup_x": 3.709,
+      "ci95_low_x": 3.5948,
+      "ci95_high_x": 3.7423
+    },
+    "jit_vs_generic": {
+      "n_pairs": 30,
+      "median_speedup_x": 2.0034,
+      "ci95_low_x": 1.8327,
+      "ci95_high_x": 2.2628
+    },
+    "jit_vs_alpaca_aligned": {
+      "n_pairs": 30,
+      "median_speedup_x": 1.9972,
+      "ci95_low_x": 1.725,
+      "ci95_high_x": 2.1737
+    }
+  },
+  "integrity": {
+    "canonical_sha256": "e2d94f60b28dab8af733134510518b5a22d8b4854812d3a00481b8a7a6c2882e",
+    "signing_mode": "ed25519",
+    "ed25519_signature_b64": "g8xuf9VK4Bre7/zFG2rGbxaumEyM9ot+djVTdLLHVZdXEPoljVeSdQ57H1pyDC8nSVWL/OE7bb/8fS4kNLlZBg==",
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAScqgTDIojG9PPDurpNnAWI+uJdQaAHhz4lyBpsgHEpM=\n-----END PUBLIC KEY-----\n",
+    "public_key_fingerprint": "617caa61e59ec216",
+    "signer_id": "gpudyno-m25-json_tools-lora_remap-K5"
+  }
+}

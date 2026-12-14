@@ -1,0 +1,18 @@
+{
+  "source_path": "/workspace/m25_run/coding_onpolicy.jsonl",
+  "created_utc": "2026-12-14T09:45:44.202332+00:00",
+  "total_valid_records": 1500,
+  "train_count": 1200,
+  "holdout_count": 300,
+  "holdout_ratio": 0.2,
+  "train_groups": 1200,
+  "holdout_groups": 300,
+  "group_overlap_count": 0,
+  "holdout_sha256": "51f0c74568bd8dca335d06b2b015e1869681dd0342afb4f30993c5ad5ca06377",
+  "train_sha256": "a68fdbb9d305001deb98a6da73d1adf6db0cab43e75ed5d74a860293adcbac63",
+  "scaling_slices": {
+    "n_500": 500,
+    "n_1000": 1000,
+    "n_1200_all": 1200
+  }
+}

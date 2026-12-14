@@ -240,8 +240,11 @@ def analyze_sol_headroom(
         )
 
     notes = list(report.notes)
-    if not report.fits_h200:
-        notes.insert(0, f"OOM on H200 ({report.vram_gb:.2f} GB > 141 GB); resolve VRAM fit before tuning latency.")
+    if not report.fits_target:
+        notes.insert(
+            0,
+            f"OOM on {hw.name} ({report.vram_gb:.2f} GB > {hw.hbm_capacity_gb:.0f} GB); resolve VRAM fit before tuning latency.",
+        )
 
     return SolHeadroomReport(
         file_path=report.file_path,

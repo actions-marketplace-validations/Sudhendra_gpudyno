@@ -36,6 +36,7 @@ from .analytical import (
 )
 from .diff import GatePolicy, diff_files, render_pr_markdown
 from .dryrun import dryrun_file
+from .execution_policy import REMOTE_DISALLOWED_PATH_KEYS, validate_remote_code_execution
 from .hardware import DEFAULT_HOURLY_RATES, H200_SXM, SPECS
 from .ir_features import extract_kernel_ir_features
 from .ranker import rank_source_files
@@ -871,16 +872,17 @@ def _read_resource(uri: str) -> dict[str, Any]:
     raise KeyError(f"Unknown resource URI: {uri}")
 
 
-_REMOTE_DISALLOWED_PATH_KEYS = ("file_path", "before_path", "after_path", "receipt_path", "file_paths")
+_REMOTE_DISALLOWED_PATH_KEYS = REMOTE_DISALLOWED_PATH_KEYS
 
 
 class GpudynoMCPServer:
     """JSON-RPC 2.0 MCP server supporting local stdio and remote Streamable HTTP."""
 
-    def __init__(self, *, remote: bool = False) -> None:
+    def __init__(self, *, remote: bool = False, allow_untrusted_code: bool | None = None) -> None:
         self.initialized = False
         self.protocol_version = DEFAULT_PROTOCOL_VERSION
         self.remote = remote
+        self.allow_untrusted_code = (not remote) if allow_untrusted_code is None else allow_untrusted_code
 
     def handle_message(self, msg: Any) -> dict[str, Any] | None:
         """Process a single parsed JSON-RPC 2.0 message. Returns a response dict or None for notifications."""
@@ -938,6 +940,13 @@ class GpudynoMCPServer:
 
             if self.remote:
                 bad_keys = [k for k in _REMOTE_DISALLOWED_PATH_KEYS if tool_args.get(k)]
+                if tool_name == "rank_kernels" and isinstance(tool_args.get("candidates"), list):
+                    if any(isinstance(c, dict) and c.get("file_path") for c in tool_args["candidates"]):
+                        bad_keys.append("candidates[].file_path")
+                if tool_name in ("size_workload", "serve_sla"):
+                    m_val = str(tool_args.get("model") or "").strip()
+                    if m_val.startswith(("/", ".")) or m_val.endswith(".json"):
+                        bad_keys.append("model (local path)")
                 if bad_keys:
                     err_payload = {
                         "error": "RemotePathNotAllowed",
@@ -953,6 +962,24 @@ class GpudynoMCPServer:
                             "isError": True,
                         },
                     )
+
+                allowed, reason = validate_remote_code_execution(
+                    tool_name, tool_args, allow_untrusted_code=self.allow_untrusted_code
+                )
+                if not allowed:
+                    err_payload = {
+                        "error": "RemoteCodeExecutionDisabled",
+                        "message": reason,
+                    }
+                    return self._result(
+                        req_id,
+                        {
+                            "content": [{"type": "text", "text": json.dumps(err_payload, indent=2)}],
+                            "isError": True,
+                        },
+                    )
+                if not self.allow_untrusted_code and tool_name == "analyze_kernel":
+                    tool_args = {**tool_args, "run_ptxas": False}
 
             # Isolate stdout under TRACE_LOCK so concurrent HTTP/MCP tool calls never cross-talk stdout
             captured_stdout = io.StringIO()

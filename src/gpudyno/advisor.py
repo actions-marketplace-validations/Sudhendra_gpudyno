@@ -35,8 +35,10 @@ class ModelSpec:
 
 MODEL_CATALOG: dict[str, ModelSpec] = {
     "llama-3-8b": ModelSpec("Llama-3 8B", 8.0, 8.0, 32, 4096, 14336, 32, 8, 128),
+    "qwen-3-8b": ModelSpec("Qwen3 8B", 8.2, 8.2, 36, 4096, 12288, 32, 8, 128),
     "mistral-24b": ModelSpec("Mistral Small 24B", 24.0, 24.0, 40, 5120, 32768, 32, 8, 128),
     "gemma-2-27b": ModelSpec("Gemma-2 27B", 27.0, 27.0, 46, 4608, 36864, 32, 16, 128),
+    "qwen-3-30b-a3b": ModelSpec("Qwen3 30B-A3B (MoE)", 30.5, 3.3, 48, 2048, 768, 32, 4, 128, is_moe=True),
     "qwen-2.5-32b": ModelSpec("Qwen-2.5 32B", 32.5, 32.5, 64, 5120, 27648, 40, 8, 128),
     "qwen-3-32b": ModelSpec("Qwen3 32B", 32.8, 32.8, 64, 5120, 25600, 64, 8, 128),
     "mixtral-8x7b": ModelSpec("Mixtral 8x7B (MoE)", 46.7, 12.9, 32, 4096, 14336, 32, 8, 128, is_moe=True),
@@ -49,11 +51,33 @@ MODEL_CATALOG: dict[str, ModelSpec] = {
 }
 
 
+HF_CATALOG_ALIASES: dict[str, str] = {
+    "meta-llama/meta-llama-3-8b-instruct": "llama-3-8b",
+    "meta-llama/llama-3.1-8b-instruct": "llama-3-8b",
+    "meta-llama/llama-3.3-70b-instruct": "llama-3.3-70b",
+    "meta-llama/meta-llama-3-70b-instruct": "llama-3-70b",
+    "redhatai/llama-3.3-70b-instruct-fp8-dynamic": "llama-3.3-70b",
+    "neuralmagic/llama-3.3-70b-instruct-fp8-dynamic": "llama-3.3-70b",
+    "qwen/qwen3-8b": "qwen-3-8b",
+    "qwen/qwen3-30b-a3b": "qwen-3-30b-a3b",
+    "qwen/qwen3-32b": "qwen-3-32b",
+    "qwen/qwen2.5-32b-instruct": "qwen-2.5-32b",
+    "qwen/qwen2.5-72b-instruct": "qwen-2.5-72b",
+    "qwen/qwen3-235b-a22b": "qwen-3-235b",
+    "deepseek-ai/deepseek-v3": "deepseek-v3",
+    "deepseek-ai/deepseek-r1": "deepseek-r1",
+    "deepseek-ai/deepseek-r1-distill-llama-70b": "llama-3.3-70b",
+    "mistralai/mixtral-8x7b-instruct-v0.1": "mixtral-8x7b",
+}
+
+
 def resolve_model(name: str, params_b: float | None = None) -> ModelSpec:
     raw = name.strip()
     key = raw.lower()
     if key in MODEL_CATALOG:
         return MODEL_CATALOG[key]
+    if key in HF_CATALOG_ALIASES:
+        return MODEL_CATALOG[HF_CATALOG_ALIASES[key]]
     # Live HuggingFace repo ID (`org/model` or `hf://org/model`) or local `config.json` path
     if "/" in raw or raw.endswith(".json"):
         from .hf_models import fetch_hf_model_spec
@@ -230,26 +254,34 @@ def evaluate_workload_sizing(
         )
 
     # Choose best option: lowest $/1M tokens among fitting configs (tie-break by fewest GPUs)
-    valid = [o for o in options if o.fits] or options
-    recommended = min(valid, key=lambda o: (o.cost_per_1m_tokens, o.gpu_count))
+    valid = [o for o in options if o.fits]
     h200_opt = next(o for o in options if o.gpu_key == "h200")
     h100_opt = next(o for o in options if o.gpu_key == "h100")
 
-    if recommended.gpu_key == "h200":
-        extra = (
-            f"Fits on a single 141 GB H200 (1x H100 would OOM and requires {h100_opt.gpu_count}x H100 at ${h100_opt.cost_per_hr:.2f}/hr)."
-            if (h200_opt.gpu_count == 1 and not h100_opt.single_gpu_fits)
-            else f"Delivers {h200_opt.tok_s_per_user:.1f} tok/s/user at ${h200_opt.cost_per_1m_tokens:.3f} per 1M tokens."
-        )
+    if not valid:
+        recommended = max(options, key=lambda o: o.total_vram_gb)
         verdict = (
-            f"RENT {h200_opt.gpu_count}x H200 (${h200_opt.cost_per_hr:.2f}/hr, ${h200_opt.total_run_cost:.2f} for {hours:g}h). {extra}"
+            f"NO SINGLE-NODE FIT: {model.name} ({dt.upper()}) requires {required_vram_gb:.1f} GB VRAM, "
+            f"exceeding max evaluated capacity ({recommended.gpu_count}x {recommended.gpu_key.upper()} = {recommended.total_vram_gb:.0f} GB). "
+            f"Use multi-node TP/PP or lower precision (fp8/nvfp4)."
         )
     else:
-        verdict = (
-            f"RENT {recommended.gpu_count}x {recommended.gpu_key.upper()} (${recommended.cost_per_hr:.2f}/hr, "
-            f"${recommended.total_run_cost:.2f} for {hours:g}h). Cheaper per token (${recommended.cost_per_1m_tokens:.3f}/1M tok) "
-            f"than {h200_opt.gpu_count}x H200 (${h200_opt.cost_per_1m_tokens:.3f}/1M tok) for this workload."
-        )
+        recommended = min(valid, key=lambda o: (o.cost_per_1m_tokens, o.gpu_count))
+        if recommended.gpu_key == "h200":
+            extra = (
+                f"Fits on a single 141 GB H200 (1x H100 would OOM and requires {h100_opt.gpu_count}x H100 at ${h100_opt.cost_per_hr:.2f}/hr)."
+                if (h200_opt.gpu_count == 1 and not h100_opt.single_gpu_fits)
+                else f"Delivers {h200_opt.tok_s_per_user:.1f} tok/s/user at ${h200_opt.cost_per_1m_tokens:.3f} per 1M tokens."
+            )
+            verdict = (
+                f"RENT {h200_opt.gpu_count}x H200 (${h200_opt.cost_per_hr:.2f}/hr, ${h200_opt.total_run_cost:.2f} for {hours:g}h). {extra}"
+            )
+        else:
+            verdict = (
+                f"RENT {recommended.gpu_count}x {recommended.gpu_key.upper()} (${recommended.cost_per_hr:.2f}/hr, "
+                f"${recommended.total_run_cost:.2f} for {hours:g}h). Cheaper per token (${recommended.cost_per_1m_tokens:.3f}/1M tok) "
+                f"than {h200_opt.gpu_count}x H200 (${h200_opt.cost_per_1m_tokens:.3f}/1M tok) for this workload."
+            )
 
     return SizingReport(
         model=model,

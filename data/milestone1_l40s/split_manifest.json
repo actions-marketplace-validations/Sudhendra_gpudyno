@@ -1,0 +1,17 @@
+{
+  "source_path": "/workspace/m1_run/mbpp_onpolicy.jsonl",
+  "created_utc": "2026-12-14T06:39:42.454367+00:00",
+  "total_valid_records": 500,
+  "train_count": 400,
+  "holdout_count": 100,
+  "holdout_ratio": 0.2,
+  "train_groups": 400,
+  "holdout_groups": 100,
+  "group_overlap_count": 0,
+  "holdout_sha256": "bb50fa4de09d1a67d2dd9e38dcfdeb57ab25fbf9daf73aae9a230b9f59cd8429",
+  "train_sha256": "3af850c31983c72f1650dbbbde8f3c6160922139811f9e919c87fe9bab11060f",
+  "scaling_slices": {
+    "n_200": 200,
+    "n_400_all": 400
+  }
+}
