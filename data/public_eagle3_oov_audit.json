@@ -1,0 +1,4224 @@
+{
+  "schema_version": "gpudyno.public_eagle3_oov_audit.v1",
+  "created_utc": "2026-12-15T07:05:08.474283+00:00",
+  "wall_s": 184.13,
+  "corpora": {
+    "bfcl_native_json": {
+      "source": "gorilla-llm/Berkeley-Function-Calling-Leaderboard (possible_answer/BFCL_v3_simple.json)",
+      "samples": 400
+    },
+    "bfcl_xml_tool_call": {
+      "source": "BFCL_v3_simple wrapped in <tool_call>{...}</tool_call>",
+      "samples": 400
+    },
+    "mcp_jsonrpc": {
+      "source": "BFCL_v3_simple wrapped in MCP JSON-RPC 2.0 tools/call",
+      "samples": 400
+    },
+    "coding_diffs": {
+      "source": "ise-uiuc/Magicoder-OSS-Instruct-75K (Python solutions)",
+      "samples": 200
+    }
+  },
+  "models_audited": 18,
+  "models_skipped": 0,
+  "models": [
+    {
+      "repo_id": "yuhuili/EAGLE3-LLaMA3.3-Instruct-70B",
+      "hf_sha": "dd722665973a3df94fe6fb1bbd8cf85cc788e4a7",
+      "downloads_30d": 595,
+      "tokenizer_id": "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_zip_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 1560,
+          "unique_oov_tokens": 753,
+          "oov_pct": 11.079,
+          "oracle_tau_cap_k5": 4.477,
+          "oov_after_top256_remap_pct": 3.53,
+          "top_dropped_tokens": [
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 11.41
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 1.15
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 13563,
+              "text": "'_details'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.71
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 3780,
+          "unique_oov_tokens": 755,
+          "oov_pct": 22.689,
+          "oracle_tau_cap_k5": 3.022,
+          "oov_after_top256_remap_pct": 2.995,
+          "top_dropped_tokens": [
+            {
+              "id": 14506,
+              "text": "'tool'",
+              "count": 800,
+              "share_of_oov_pct": 21.16
+            },
+            {
+              "id": 13735,
+              "text": "'_call'",
+              "count": 800,
+              "share_of_oov_pct": 21.16
+            },
+            {
+              "id": 89963,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 10.58
+            },
+            {
+              "id": 13107,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 10.56
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.48
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 13563,
+              "text": "'_details'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 3133,
+          "unique_oov_tokens": 902,
+          "oov_pct": 12.705,
+          "oracle_tau_cap_k5": 4.309,
+          "oov_after_top256_remap_pct": 2.632,
+          "top_dropped_tokens": [
+            {
+              "id": 4492,
+              "text": "'method'",
+              "count": 403,
+              "share_of_oov_pct": 12.86
+            },
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 12.77
+            },
+            {
+              "id": 16297,
+              "text": "'tools'",
+              "count": 400,
+              "share_of_oov_pct": 12.77
+            },
+            {
+              "id": 76642,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 7.05
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 5.68
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.41
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 4075,
+          "unique_oov_tokens": 1746,
+          "oov_pct": 9.412,
+          "oracle_tau_cap_k5": 4.609,
+          "oov_after_top256_remap_pct": 5.654,
+          "top_dropped_tokens": [
+            {
+              "id": 5445,
+              "text": "'_config'",
+              "count": 26,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 16534,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.56
+            },
+            {
+              "id": 17752,
+              "text": "'[str'",
+              "count": 21,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 8901,
+              "text": "'_filter'",
+              "count": 18,
+              "share_of_oov_pct": 0.44
+            },
+            {
+              "id": 19155,
+              "text": "'[int'",
+              "count": 16,
+              "share_of_oov_pct": 0.39
+            },
+            {
+              "id": 8033,
+              "text": "'.assertEqual'",
+              "count": 14,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 9791,
+              "text": "'_func'",
+              "count": 14,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 99088,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.34
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "yuhuili/EAGLE3-LLaMA3.1-Instruct-8B",
+      "hf_sha": "ada412b672e293d682423de84a095447bf38a637",
+      "downloads_30d": 6878,
+      "tokenizer_id": "unsloth/Meta-Llama-3.1-8B-Instruct",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_zip_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 1960,
+          "unique_oov_tokens": 741,
+          "oov_pct": 13.919,
+          "oracle_tau_cap_k5": 4.038,
+          "oov_after_top256_remap_pct": 3.444,
+          "top_dropped_tokens": [
+            {
+              "id": 5018,
+              "text": "'{\"'",
+              "count": 400,
+              "share_of_oov_pct": 20.41
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.08
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.92
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.61
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.56
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 3780,
+          "unique_oov_tokens": 742,
+          "oov_pct": 22.689,
+          "oracle_tau_cap_k5": 3.025,
+          "oov_after_top256_remap_pct": 2.917,
+          "top_dropped_tokens": [
+            {
+              "id": 14506,
+              "text": "'tool'",
+              "count": 800,
+              "share_of_oov_pct": 21.16
+            },
+            {
+              "id": 13735,
+              "text": "'_call'",
+              "count": 800,
+              "share_of_oov_pct": 21.16
+            },
+            {
+              "id": 89963,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 10.58
+            },
+            {
+              "id": 13107,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 10.56
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.48
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 3529,
+          "unique_oov_tokens": 886,
+          "oov_pct": 14.311,
+          "oracle_tau_cap_k5": 4.029,
+          "oov_after_top256_remap_pct": 2.563,
+          "top_dropped_tokens": [
+            {
+              "id": 4492,
+              "text": "'method'",
+              "count": 403,
+              "share_of_oov_pct": 11.42
+            },
+            {
+              "id": 5018,
+              "text": "'{\"'",
+              "count": 400,
+              "share_of_oov_pct": 11.33
+            },
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 11.33
+            },
+            {
+              "id": 16297,
+              "text": "'tools'",
+              "count": 400,
+              "share_of_oov_pct": 11.33
+            },
+            {
+              "id": 76642,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 6.26
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 5.04
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.37
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 3937,
+          "unique_oov_tokens": 1711,
+          "oov_pct": 9.093,
+          "oracle_tau_cap_k5": 4.657,
+          "oov_after_top256_remap_pct": 5.469,
+          "top_dropped_tokens": [
+            {
+              "id": 16534,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.58
+            },
+            {
+              "id": 17752,
+              "text": "'[str'",
+              "count": 21,
+              "share_of_oov_pct": 0.53
+            },
+            {
+              "id": 19155,
+              "text": "'[int'",
+              "count": 16,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 8033,
+              "text": "'.assertEqual'",
+              "count": 14,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 9791,
+              "text": "'_func'",
+              "count": 14,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 99088,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 7478,
+              "text": "'_obj'",
+              "count": 13,
+              "share_of_oov_pct": 0.33
+            },
+            {
+              "id": 30226,
+              "text": "' Dict'",
+              "count": 12,
+              "share_of_oov_pct": 0.3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "yuhuili/EAGLE3-DeepSeek-R1-Distill-LLaMA-8B",
+      "hf_sha": "62c24adb7fc53013f6443327e9021188f2adea58",
+      "downloads_30d": 775,
+      "tokenizer_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_zip_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 2206,
+          "unique_oov_tokens": 818,
+          "oov_pct": 15.667,
+          "oracle_tau_cap_k5": 3.876,
+          "oov_after_top256_remap_pct": 4.297,
+          "top_dropped_tokens": [
+            {
+              "id": 5018,
+              "text": "'{\"'",
+              "count": 400,
+              "share_of_oov_pct": 18.13
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 8.07
+            },
+            {
+              "id": 14987,
+              "text": "'_year'",
+              "count": 22,
+              "share_of_oov_pct": 1.0
+            },
+            {
+              "id": 9430,
+              "text": "'_rate'",
+              "count": 21,
+              "share_of_oov_pct": 0.95
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.82
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.59
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.59
+            },
+            {
+              "id": 13563,
+              "text": "'_details'",
+              "count": 13,
+              "share_of_oov_pct": 0.59
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 4027,
+          "unique_oov_tokens": 820,
+          "oov_pct": 24.172,
+          "oracle_tau_cap_k5": 2.949,
+          "oov_after_top256_remap_pct": 3.655,
+          "top_dropped_tokens": [
+            {
+              "id": 14506,
+              "text": "'tool'",
+              "count": 800,
+              "share_of_oov_pct": 19.87
+            },
+            {
+              "id": 13735,
+              "text": "'_call'",
+              "count": 800,
+              "share_of_oov_pct": 19.87
+            },
+            {
+              "id": 89963,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 9.93
+            },
+            {
+              "id": 13107,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 9.91
+            },
+            {
+              "id": 14987,
+              "text": "'_year'",
+              "count": 22,
+              "share_of_oov_pct": 0.55
+            },
+            {
+              "id": 9430,
+              "text": "'_rate'",
+              "count": 21,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.32
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 3437,
+          "unique_oov_tokens": 850,
+          "oov_pct": 13.938,
+          "oracle_tau_cap_k5": 4.077,
+          "oov_after_top256_remap_pct": 2.603,
+          "top_dropped_tokens": [
+            {
+              "id": 5018,
+              "text": "'{\"'",
+              "count": 400,
+              "share_of_oov_pct": 11.64
+            },
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 11.64
+            },
+            {
+              "id": 16297,
+              "text": "'tools'",
+              "count": 400,
+              "share_of_oov_pct": 11.64
+            },
+            {
+              "id": 3603,
+              "text": "'params'",
+              "count": 400,
+              "share_of_oov_pct": 11.64
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 5.18
+            },
+            {
+              "id": 14987,
+              "text": "'_year'",
+              "count": 22,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 9430,
+              "text": "'_rate'",
+              "count": 21,
+              "share_of_oov_pct": 0.61
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.52
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 4553,
+          "unique_oov_tokens": 1855,
+          "oov_pct": 10.516,
+          "oracle_tau_cap_k5": 4.466,
+          "oov_after_top256_remap_pct": 6.421,
+          "top_dropped_tokens": [
+            {
+              "id": 5445,
+              "text": "'_config'",
+              "count": 26,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 16534,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 17752,
+              "text": "'[str'",
+              "count": 21,
+              "share_of_oov_pct": 0.46
+            },
+            {
+              "id": 8901,
+              "text": "'_filter'",
+              "count": 18,
+              "share_of_oov_pct": 0.4
+            },
+            {
+              "id": 7268,
+              "text": "'_view'",
+              "count": 16,
+              "share_of_oov_pct": 0.35
+            },
+            {
+              "id": 19155,
+              "text": "'[int'",
+              "count": 16,
+              "share_of_oov_pct": 0.35
+            },
+            {
+              "id": 6422,
+              "text": "'_group'",
+              "count": 16,
+              "share_of_oov_pct": 0.35
+            },
+            {
+              "id": 24396,
+              "text": "'extract'",
+              "count": 15,
+              "share_of_oov_pct": 0.33
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "AngelSlim/Qwen3-8B_eagle3",
+      "hf_sha": "9629dfce7a4a10564dd48d3e5485c3976095653c",
+      "downloads_30d": 5821,
+      "tokenizer_id": "Qwen/Qwen3-8B",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_download(t2d)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 1131,
+          "unique_oov_tokens": 551,
+          "oov_pct": 7.653,
+          "oracle_tau_cap_k5": 4.863,
+          "oov_after_top256_remap_pct": 1.996,
+          "top_dropped_tokens": [
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 15.74
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 1.06
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.97
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.8
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 0.71
+            },
+            {
+              "id": 63609,
+              "text": "'annual'",
+              "count": 8,
+              "share_of_oov_pct": 0.71
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 1931,
+          "unique_oov_tokens": 553,
+          "oov_pct": 12.395,
+          "oracle_tau_cap_k5": 4.265,
+          "oov_after_top256_remap_pct": 1.906,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 20.71
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 20.71
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.22
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.62
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.47
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 1751,
+          "unique_oov_tokens": 552,
+          "oov_pct": 6.722,
+          "oracle_tau_cap_k5": 4.909,
+          "oov_after_top256_remap_pct": 1.136,
+          "top_dropped_tokens": [
+            {
+              "id": 29414,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 22.84
+            },
+            {
+              "id": 75542,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 12.62
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 10.17
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.69
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.63
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.51
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 1945,
+          "unique_oov_tokens": 956,
+          "oov_pct": 4.457,
+          "oracle_tau_cap_k5": 5.277,
+          "oov_after_top256_remap_pct": 2.092,
+          "top_dropped_tokens": [
+            {
+              "id": 16142,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 1.18
+            },
+            {
+              "id": 73377,
+              "text": "' empowerment'",
+              "count": 15,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.72
+            },
+            {
+              "id": 17333,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 77592,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 69909,
+              "text": "'(eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 8939,
+              "text": "' eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 16813,
+              "text": "'(Exception'",
+              "count": 9,
+              "share_of_oov_pct": 0.46
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "AngelSlim/Qwen3-32B_eagle3",
+      "hf_sha": "74789e1a6a4b705a71d040315d911b58fb2a80ef",
+      "downloads_30d": 324,
+      "tokenizer_id": "Qwen/Qwen3-32B",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_download(t2d)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 1052,
+          "unique_oov_tokens": 493,
+          "oov_pct": 7.118,
+          "oracle_tau_cap_k5": 4.94,
+          "oov_after_top256_remap_pct": 1.604,
+          "top_dropped_tokens": [
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 16.92
+            },
+            {
+              "id": 43965,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 1.24
+            },
+            {
+              "id": 41720,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 1.24
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 1.24
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 1.05
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.95
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 0.76
+            },
+            {
+              "id": 62527,
+              "text": "'_interest'",
+              "count": 8,
+              "share_of_oov_pct": 0.76
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 1852,
+          "unique_oov_tokens": 495,
+          "oov_pct": 11.888,
+          "oracle_tau_cap_k5": 4.327,
+          "oov_after_top256_remap_pct": 1.534,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 21.6
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 21.6
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.61
+            },
+            {
+              "id": 43965,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.7
+            },
+            {
+              "id": 41720,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.7
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.7
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.59
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.54
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 1672,
+          "unique_oov_tokens": 494,
+          "oov_pct": 6.418,
+          "oracle_tau_cap_k5": 4.921,
+          "oov_after_top256_remap_pct": 0.914,
+          "top_dropped_tokens": [
+            {
+              "id": 29414,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 23.92
+            },
+            {
+              "id": 75542,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 13.22
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 10.65
+            },
+            {
+              "id": 43965,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.78
+            },
+            {
+              "id": 41720,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.78
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.78
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.6
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 2204,
+          "unique_oov_tokens": 1048,
+          "oov_pct": 5.051,
+          "oracle_tau_cap_k5": 5.198,
+          "oov_after_top256_remap_pct": 2.457,
+          "top_dropped_tokens": [
+            {
+              "id": 16142,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 1.04
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 17333,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 77592,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 31035,
+              "text": "'_extension'",
+              "count": 10,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 69909,
+              "text": "'(eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 8939,
+              "text": "' eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 45371,
+              "text": "' offspring'",
+              "count": 10,
+              "share_of_oov_pct": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "RedHatAI/Qwen3-8B-speculator.eagle3",
+      "hf_sha": "08610ffa01dd9f16731fe8f627b85905b6aa51c4",
+      "downloads_30d": 45419,
+      "tokenizer_id": "Qwen/Qwen3-8B",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 151936B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 1214,
+          "unique_oov_tokens": 588,
+          "oov_pct": 8.214,
+          "oracle_tau_cap_k5": 4.784,
+          "oov_after_top256_remap_pct": 2.246,
+          "top_dropped_tokens": [
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 14.66
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 1.07
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.99
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.91
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.82
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.82
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.74
+            },
+            {
+              "id": 19096,
+              "text": "'_case'",
+              "count": 9,
+              "share_of_oov_pct": 0.74
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 2014,
+          "unique_oov_tokens": 590,
+          "oov_pct": 12.928,
+          "oracle_tau_cap_k5": 4.206,
+          "oov_after_top256_remap_pct": 2.144,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 19.86
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 19.86
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 8.84
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.6
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.55
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.5
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 1834,
+          "unique_oov_tokens": 589,
+          "oov_pct": 7.04,
+          "oracle_tau_cap_k5": 4.849,
+          "oov_after_top256_remap_pct": 1.278,
+          "top_dropped_tokens": [
+            {
+              "id": 29414,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 21.81
+            },
+            {
+              "id": 75542,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 12.05
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.71
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.71
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.6
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.55
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.55
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 2191,
+          "unique_oov_tokens": 1029,
+          "oov_pct": 5.021,
+          "oracle_tau_cap_k5": 5.196,
+          "oov_after_top256_remap_pct": 2.376,
+          "top_dropped_tokens": [
+            {
+              "id": 16142,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 1.05
+            },
+            {
+              "id": 73377,
+              "text": "' empowerment'",
+              "count": 15,
+              "share_of_oov_pct": 0.68
+            },
+            {
+              "id": 7874,
+              "text": "'.assertEqual'",
+              "count": 14,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 17333,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 46972,
+              "text": "'aussian'",
+              "count": 11,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 7200,
+              "text": "'_check'",
+              "count": 11,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 77592,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "RedHatAI/Llama-3.1-8B-Instruct-speculator.eagle3",
+      "hf_sha": "f4fa34a8f803a0ba75d048d6b3dbc1ad5149e9ac",
+      "downloads_30d": 1092,
+      "tokenizer_id": "unsloth/Meta-Llama-3.1-8B-Instruct",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 1476,
+          "unique_oov_tokens": 706,
+          "oov_pct": 10.482,
+          "oracle_tau_cap_k5": 4.529,
+          "oov_after_top256_remap_pct": 3.196,
+          "top_dropped_tokens": [
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 12.06
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.81
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.75
+            },
+            {
+              "id": 94942,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.68
+            },
+            {
+              "id": 15743,
+              "text": "'_stats'",
+              "count": 9,
+              "share_of_oov_pct": 0.61
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 2896,
+          "unique_oov_tokens": 707,
+          "oov_pct": 17.383,
+          "oracle_tau_cap_k5": 3.571,
+          "oov_after_top256_remap_pct": 2.707,
+          "top_dropped_tokens": [
+            {
+              "id": 13735,
+              "text": "'_call'",
+              "count": 800,
+              "share_of_oov_pct": 27.62
+            },
+            {
+              "id": 89963,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 13.81
+            },
+            {
+              "id": 13107,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 13.78
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.38
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 2173,
+          "unique_oov_tokens": 783,
+          "oov_pct": 8.812,
+          "oracle_tau_cap_k5": 4.705,
+          "oov_after_top256_remap_pct": 2.137,
+          "top_dropped_tokens": [
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 18.41
+            },
+            {
+              "id": 76642,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 10.17
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 8.19
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.6
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.6
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.6
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.55
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.51
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 2912,
+          "unique_oov_tokens": 1330,
+          "oov_pct": 6.726,
+          "oracle_tau_cap_k5": 4.971,
+          "oov_after_top256_remap_pct": 3.67,
+          "top_dropped_tokens": [
+            {
+              "id": 16534,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.79
+            },
+            {
+              "id": 74477,
+              "text": "' empowerment'",
+              "count": 15,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 99088,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.48
+            },
+            {
+              "id": 22499,
+              "text": "'Diff'",
+              "count": 12,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 17784,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.38
+            },
+            {
+              "id": 39708,
+              "text": "'(directory'",
+              "count": 11,
+              "share_of_oov_pct": 0.38
+            },
+            {
+              "id": 48072,
+              "text": "'aussian'",
+              "count": 11,
+              "share_of_oov_pct": 0.38
+            },
+            {
+              "id": 11656,
+              "text": "' isinstance'",
+              "count": 11,
+              "share_of_oov_pct": 0.38
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "RedHatAI/Qwen3-32B-speculator.eagle3",
+      "hf_sha": "dc84fe7ff1db31efa824776f49c141fc8195eb47",
+      "downloads_30d": 1430,
+      "tokenizer_id": "Qwen/Qwen3-32B",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 151936B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 1252,
+          "unique_oov_tokens": 589,
+          "oov_pct": 8.471,
+          "oracle_tau_cap_k5": 4.77,
+          "oov_after_top256_remap_pct": 2.253,
+          "top_dropped_tokens": [
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 14.22
+            },
+            {
+              "id": 43965,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 1.04
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 1.04
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.96
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 16798,
+              "text": "'season'",
+              "count": 11,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.8
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.8
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 2052,
+          "unique_oov_tokens": 591,
+          "oov_pct": 13.172,
+          "oracle_tau_cap_k5": 4.196,
+          "oov_after_top256_remap_pct": 2.15,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 19.49
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 19.49
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 8.67
+            },
+            {
+              "id": 43965,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.63
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.63
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.58
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.54
+            },
+            {
+              "id": 16798,
+              "text": "'season'",
+              "count": 11,
+              "share_of_oov_pct": 0.54
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 1872,
+          "unique_oov_tokens": 590,
+          "oov_pct": 7.186,
+          "oracle_tau_cap_k5": 4.847,
+          "oov_after_top256_remap_pct": 1.282,
+          "top_dropped_tokens": [
+            {
+              "id": 29414,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 21.37
+            },
+            {
+              "id": 75542,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 11.81
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.51
+            },
+            {
+              "id": 43965,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.69
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.69
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.59
+            },
+            {
+              "id": 16798,
+              "text": "'season'",
+              "count": 11,
+              "share_of_oov_pct": 0.59
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 2240,
+          "unique_oov_tokens": 1052,
+          "oov_pct": 5.133,
+          "oracle_tau_cap_k5": 5.186,
+          "oov_after_top256_remap_pct": 2.45,
+          "top_dropped_tokens": [
+            {
+              "id": 16142,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 1.03
+            },
+            {
+              "id": 73377,
+              "text": "' empowerment'",
+              "count": 15,
+              "share_of_oov_pct": 0.67
+            },
+            {
+              "id": 7874,
+              "text": "'.assertEqual'",
+              "count": 14,
+              "share_of_oov_pct": 0.62
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.62
+            },
+            {
+              "id": 17333,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.49
+            },
+            {
+              "id": 77592,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.49
+            },
+            {
+              "id": 17824,
+              "text": "'igrations'",
+              "count": 10,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 24622,
+              "text": "' Tuple'",
+              "count": 10,
+              "share_of_oov_pct": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "RedHatAI/gpt-oss-120b-speculator.eagle3",
+      "hf_sha": "4ae585332058e96b53207cb956639d2a92ef5b5c",
+      "downloads_30d": 1857,
+      "tokenizer_id": "openai/gpt-oss-120b",
+      "target_vocab_size": 201088,
+      "draft_vocab_size": 64000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 201088B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14126,
+          "oov_tokens": 371,
+          "unique_oov_tokens": 115,
+          "oov_pct": 2.626,
+          "oracle_tau_cap_k5": 5.414,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": [
+            {
+              "id": 57612,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 47.98
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 3.5
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 2.96
+            },
+            {
+              "id": 101651,
+              "text": "'_cards'",
+              "count": 7,
+              "share_of_oov_pct": 1.89
+            },
+            {
+              "id": 197327,
+              "text": "'_population'",
+              "count": 5,
+              "share_of_oov_pct": 1.35
+            },
+            {
+              "id": 150737,
+              "text": "'_future'",
+              "count": 5,
+              "share_of_oov_pct": 1.35
+            },
+            {
+              "id": 141542,
+              "text": "'_quality'",
+              "count": 4,
+              "share_of_oov_pct": 1.08
+            },
+            {
+              "id": 154684,
+              "text": "'_booking'",
+              "count": 4,
+              "share_of_oov_pct": 1.08
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16704,
+          "oov_tokens": 593,
+          "unique_oov_tokens": 115,
+          "oov_pct": 3.55,
+          "oracle_tau_cap_k5": 5.281,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": [
+            {
+              "id": 163633,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 67.45
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 2.19
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 1.85
+            },
+            {
+              "id": 101651,
+              "text": "'_cards'",
+              "count": 7,
+              "share_of_oov_pct": 1.18
+            },
+            {
+              "id": 197327,
+              "text": "'_population'",
+              "count": 5,
+              "share_of_oov_pct": 0.84
+            },
+            {
+              "id": 150737,
+              "text": "'_future'",
+              "count": 5,
+              "share_of_oov_pct": 0.84
+            },
+            {
+              "id": 141542,
+              "text": "'_quality'",
+              "count": 4,
+              "share_of_oov_pct": 0.67
+            },
+            {
+              "id": 154684,
+              "text": "'_booking'",
+              "count": 4,
+              "share_of_oov_pct": 0.67
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24925,
+          "oov_tokens": 771,
+          "unique_oov_tokens": 116,
+          "oov_pct": 3.093,
+          "oracle_tau_cap_k5": 5.243,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": [
+            {
+              "id": 64071,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 51.88
+            },
+            {
+              "id": 57612,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 23.09
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 1.69
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 1.43
+            },
+            {
+              "id": 101651,
+              "text": "'_cards'",
+              "count": 7,
+              "share_of_oov_pct": 0.91
+            },
+            {
+              "id": 197327,
+              "text": "'_population'",
+              "count": 5,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 150737,
+              "text": "'_future'",
+              "count": 5,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 141542,
+              "text": "'_quality'",
+              "count": 4,
+              "share_of_oov_pct": 0.52
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43494,
+          "oov_tokens": 959,
+          "unique_oov_tokens": 463,
+          "oov_pct": 2.205,
+          "oracle_tau_cap_k5": 5.59,
+          "oov_after_top256_remap_pct": 0.476,
+          "top_dropped_tokens": [
+            {
+              "id": 137731,
+              "text": "' initializes'",
+              "count": 13,
+              "share_of_oov_pct": 1.36
+            },
+            {
+              "id": 153663,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 1.15
+            },
+            {
+              "id": 30178,
+              "text": "'(Exception'",
+              "count": 9,
+              "share_of_oov_pct": 0.94
+            },
+            {
+              "id": 77034,
+              "text": "'Px'",
+              "count": 8,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 142925,
+              "text": "'_segments'",
+              "count": 8,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 151032,
+              "text": "'ynet'",
+              "count": 8,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 73140,
+              "text": "'(wx'",
+              "count": 7,
+              "share_of_oov_pct": 0.73
+            },
+            {
+              "id": 192303,
+              "text": "' Ix'",
+              "count": 7,
+              "share_of_oov_pct": 0.73
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "lmsys/sglang-EAGLE3-LLaMA3.1-Instruct-8B",
+      "hf_sha": "28a53ce8911434c031d7c78392abb26d898ec293",
+      "downloads_30d": 7327,
+      "tokenizer_id": "unsloth/Meta-Llama-3.1-8B-Instruct",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_zip_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 1960,
+          "unique_oov_tokens": 741,
+          "oov_pct": 13.919,
+          "oracle_tau_cap_k5": 4.038,
+          "oov_after_top256_remap_pct": 3.444,
+          "top_dropped_tokens": [
+            {
+              "id": 5018,
+              "text": "'{\"'",
+              "count": 400,
+              "share_of_oov_pct": 20.41
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.08
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.92
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.66
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.61
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.56
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 3780,
+          "unique_oov_tokens": 742,
+          "oov_pct": 22.689,
+          "oracle_tau_cap_k5": 3.025,
+          "oov_after_top256_remap_pct": 2.917,
+          "top_dropped_tokens": [
+            {
+              "id": 14506,
+              "text": "'tool'",
+              "count": 800,
+              "share_of_oov_pct": 21.16
+            },
+            {
+              "id": 13735,
+              "text": "'_call'",
+              "count": 800,
+              "share_of_oov_pct": 21.16
+            },
+            {
+              "id": 89963,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 10.58
+            },
+            {
+              "id": 13107,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 10.56
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.48
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.34
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 3529,
+          "unique_oov_tokens": 886,
+          "oov_pct": 14.311,
+          "oracle_tau_cap_k5": 4.029,
+          "oov_after_top256_remap_pct": 2.563,
+          "top_dropped_tokens": [
+            {
+              "id": 4492,
+              "text": "'method'",
+              "count": 403,
+              "share_of_oov_pct": 11.42
+            },
+            {
+              "id": 5018,
+              "text": "'{\"'",
+              "count": 400,
+              "share_of_oov_pct": 11.33
+            },
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 11.33
+            },
+            {
+              "id": 16297,
+              "text": "'tools'",
+              "count": 400,
+              "share_of_oov_pct": 11.33
+            },
+            {
+              "id": 76642,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 6.26
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 5.04
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.37
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 3937,
+          "unique_oov_tokens": 1711,
+          "oov_pct": 9.093,
+          "oracle_tau_cap_k5": 4.657,
+          "oov_after_top256_remap_pct": 5.469,
+          "top_dropped_tokens": [
+            {
+              "id": 16534,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.58
+            },
+            {
+              "id": 17752,
+              "text": "'[str'",
+              "count": 21,
+              "share_of_oov_pct": 0.53
+            },
+            {
+              "id": 19155,
+              "text": "'[int'",
+              "count": 16,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 8033,
+              "text": "'.assertEqual'",
+              "count": 14,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 9791,
+              "text": "'_func'",
+              "count": 14,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 99088,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 7478,
+              "text": "'_obj'",
+              "count": 13,
+              "share_of_oov_pct": 0.33
+            },
+            {
+              "id": 30226,
+              "text": "' Dict'",
+              "count": 12,
+              "share_of_oov_pct": 0.3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "lmsys/SGLang-EAGLE3-Qwen3-Coder-30B-A3B-Instruct-SpecForge",
+      "hf_sha": "587f16873b7a8ef06eb8b9d0162508a9706c52b9",
+      "downloads_30d": 127,
+      "tokenizer_id": "lmsys/SGLang-EAGLE3-Qwen3-Coder-30B-A3B-Instruct-SpecForge",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 151936B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 600,
+          "unique_oov_tokens": 397,
+          "oov_pct": 4.06,
+          "oracle_tau_cap_k5": 5.056,
+          "oov_after_top256_remap_pct": 0.954,
+          "top_dropped_tokens": [
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 1.67
+            },
+            {
+              "id": 38817,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 1.5
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 1.33
+            },
+            {
+              "id": 46731,
+              "text": "'league'",
+              "count": 7,
+              "share_of_oov_pct": 1.17
+            },
+            {
+              "id": 62758,
+              "text": "'court'",
+              "count": 6,
+              "share_of_oov_pct": 1.0
+            },
+            {
+              "id": 19915,
+              "text": "'law'",
+              "count": 6,
+              "share_of_oov_pct": 1.0
+            },
+            {
+              "id": 67537,
+              "text": "'laws'",
+              "count": 6,
+              "share_of_oov_pct": 1.0
+            },
+            {
+              "id": 16328,
+              "text": "' Museum'",
+              "count": 6,
+              "share_of_oov_pct": 1.0
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 1400,
+          "unique_oov_tokens": 399,
+          "oov_pct": 8.986,
+          "oracle_tau_cap_k5": 4.604,
+          "oov_after_top256_remap_pct": 0.918,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 28.57
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 28.57
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.71
+            },
+            {
+              "id": 38817,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 46731,
+              "text": "'league'",
+              "count": 7,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 62758,
+              "text": "'court'",
+              "count": 6,
+              "share_of_oov_pct": 0.43
+            },
+            {
+              "id": 19915,
+              "text": "'law'",
+              "count": 6,
+              "share_of_oov_pct": 0.43
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 820,
+          "unique_oov_tokens": 397,
+          "oov_pct": 3.148,
+          "oracle_tau_cap_k5": 5.44,
+          "oov_after_top256_remap_pct": 0.541,
+          "top_dropped_tokens": [
+            {
+              "id": 75542,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 26.95
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 1.22
+            },
+            {
+              "id": 38817,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 1.1
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 0.98
+            },
+            {
+              "id": 46731,
+              "text": "'league'",
+              "count": 7,
+              "share_of_oov_pct": 0.85
+            },
+            {
+              "id": 62758,
+              "text": "'court'",
+              "count": 6,
+              "share_of_oov_pct": 0.73
+            },
+            {
+              "id": 19915,
+              "text": "'law'",
+              "count": 6,
+              "share_of_oov_pct": 0.73
+            },
+            {
+              "id": 67537,
+              "text": "'laws'",
+              "count": 6,
+              "share_of_oov_pct": 0.73
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 898,
+          "unique_oov_tokens": 453,
+          "oov_pct": 2.058,
+          "oracle_tau_cap_k5": 5.621,
+          "oov_after_top256_remap_pct": 0.451,
+          "top_dropped_tokens": [
+            {
+              "id": 73377,
+              "text": "' empowerment'",
+              "count": 15,
+              "share_of_oov_pct": 1.67
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 1.56
+            },
+            {
+              "id": 69909,
+              "text": "'(eq'",
+              "count": 10,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 15764,
+              "text": "'xD'",
+              "count": 8,
+              "share_of_oov_pct": 0.89
+            },
+            {
+              "id": 56766,
+              "text": "'_emp'",
+              "count": 8,
+              "share_of_oov_pct": 0.89
+            },
+            {
+              "id": 38670,
+              "text": "' xr'",
+              "count": 8,
+              "share_of_oov_pct": 0.89
+            },
+            {
+              "id": 31851,
+              "text": "' relay'",
+              "count": 7,
+              "share_of_oov_pct": 0.78
+            },
+            {
+              "id": 30475,
+              "text": "'(wx'",
+              "count": 7,
+              "share_of_oov_pct": 0.78
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "lmsys/SGLang-EAGLE3-Qwen3-30B-A3B-Instruct-2507-SpecForge-Nex",
+      "hf_sha": "d1ac703a537d2b8a5b748d4f5f8ca7e97efe9214",
+      "downloads_30d": 500,
+      "tokenizer_id": "Qwen/Qwen3-30B-A3B",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 151936B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 1461,
+          "unique_oov_tokens": 508,
+          "oov_pct": 9.886,
+          "oracle_tau_cap_k5": 4.69,
+          "oov_after_top256_remap_pct": 1.705,
+          "top_dropped_tokens": [
+            {
+              "id": 16370,
+              "text": "'arguments'",
+              "count": 400,
+              "share_of_oov_pct": 27.38
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 12.18
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.89
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.82
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.75
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.68
+            },
+            {
+              "id": 38817,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 0.62
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 0.55
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 2261,
+          "unique_oov_tokens": 510,
+          "oov_pct": 14.513,
+          "oracle_tau_cap_k5": 4.136,
+          "oov_after_top256_remap_pct": 1.63,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 17.69
+            },
+            {
+              "id": 16370,
+              "text": "'arguments'",
+              "count": 400,
+              "share_of_oov_pct": 17.69
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 17.69
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 7.87
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.53
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.49
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.44
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 1861,
+          "unique_oov_tokens": 509,
+          "oov_pct": 7.144,
+          "oracle_tau_cap_k5": 4.768,
+          "oov_after_top256_remap_pct": 0.971,
+          "top_dropped_tokens": [
+            {
+              "id": 29414,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 21.49
+            },
+            {
+              "id": 16370,
+              "text": "'arguments'",
+              "count": 400,
+              "share_of_oov_pct": 21.49
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.56
+            },
+            {
+              "id": 34710,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.7
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.64
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.59
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.54
+            },
+            {
+              "id": 38817,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 0.48
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 2760,
+          "unique_oov_tokens": 1300,
+          "oov_pct": 6.325,
+          "oracle_tau_cap_k5": 5.02,
+          "oov_after_top256_remap_pct": 3.501,
+          "top_dropped_tokens": [
+            {
+              "id": 16142,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 57857,
+              "text": "' initializes'",
+              "count": 13,
+              "share_of_oov_pct": 0.47
+            },
+            {
+              "id": 17333,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.4
+            },
+            {
+              "id": 38608,
+              "text": "'(directory'",
+              "count": 11,
+              "share_of_oov_pct": 0.4
+            },
+            {
+              "id": 77592,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.4
+            },
+            {
+              "id": 17824,
+              "text": "'igrations'",
+              "count": 10,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 9929,
+              "text": "'.register'",
+              "count": 10,
+              "share_of_oov_pct": 0.36
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "lmsys/EAGLE3-gpt-oss-120b-bf16",
+      "hf_sha": "21e624039fdac60defaaa74344e03da5627a8678",
+      "downloads_30d": 4142,
+      "tokenizer_id": "openai/gpt-oss-120b",
+      "target_vocab_size": 201088,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 201088B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14126,
+          "oov_tokens": 1173,
+          "unique_oov_tokens": 535,
+          "oov_pct": 8.304,
+          "oracle_tau_cap_k5": 4.736,
+          "oov_after_top256_remap_pct": 1.975,
+          "top_dropped_tokens": [
+            {
+              "id": 57612,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 15.17
+            },
+            {
+              "id": 29811,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 1.53
+            },
+            {
+              "id": 67851,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 28541,
+              "text": "'_details'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.94
+            },
+            {
+              "id": 35498,
+              "text": "'_ne'",
+              "count": 11,
+              "share_of_oov_pct": 0.94
+            },
+            {
+              "id": 124811,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.85
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16704,
+          "oov_tokens": 2594,
+          "unique_oov_tokens": 537,
+          "oov_pct": 15.529,
+          "oracle_tau_cap_k5": 3.705,
+          "oov_after_top256_remap_pct": 1.682,
+          "top_dropped_tokens": [
+            {
+              "id": 25158,
+              "text": "'_call'",
+              "count": 800,
+              "share_of_oov_pct": 30.84
+            },
+            {
+              "id": 163633,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 15.42
+            },
+            {
+              "id": 28186,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 15.38
+            },
+            {
+              "id": 29811,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.69
+            },
+            {
+              "id": 67851,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 28541,
+              "text": "'_details'",
+              "count": 13,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.5
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.42
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24925,
+          "oov_tokens": 1573,
+          "unique_oov_tokens": 536,
+          "oov_pct": 6.311,
+          "oracle_tau_cap_k5": 4.883,
+          "oov_after_top256_remap_pct": 1.123,
+          "top_dropped_tokens": [
+            {
+              "id": 64071,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 25.43
+            },
+            {
+              "id": 57612,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 11.32
+            },
+            {
+              "id": 29811,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 1.14
+            },
+            {
+              "id": 67851,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 28541,
+              "text": "'_details'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.7
+            },
+            {
+              "id": 35498,
+              "text": "'_ne'",
+              "count": 11,
+              "share_of_oov_pct": 0.7
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43494,
+          "oov_tokens": 2657,
+          "unique_oov_tokens": 1215,
+          "oov_pct": 6.109,
+          "oracle_tau_cap_k5": 5.063,
+          "oov_after_top256_remap_pct": 3.196,
+          "top_dropped_tokens": [
+            {
+              "id": 46106,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.87
+            },
+            {
+              "id": 28810,
+              "text": "'ussian'",
+              "count": 13,
+              "share_of_oov_pct": 0.49
+            },
+            {
+              "id": 137731,
+              "text": "' initializes'",
+              "count": 13,
+              "share_of_oov_pct": 0.49
+            },
+            {
+              "id": 43233,
+              "text": "'geometry'",
+              "count": 13,
+              "share_of_oov_pct": 0.49
+            },
+            {
+              "id": 35850,
+              "text": "'_directory'",
+              "count": 11,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 34186,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 88568,
+              "text": "'(directory'",
+              "count": 11,
+              "share_of_oov_pct": 0.41
+            },
+            {
+              "id": 153663,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.41
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "nvidia/Llama-3.3-70B-Instruct-Eagle3",
+      "hf_sha": "3f298f942e4513291ba5358671b90657b663b7db",
+      "downloads_30d": 1372,
+      "tokenizer_id": "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 128256,
+      "pruned": false,
+      "extract_method": "safetensors_no_t2d_full_vocab",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 0,
+          "unique_oov_tokens": 0,
+          "oov_pct": 0.0,
+          "oracle_tau_cap_k5": 5.621,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": []
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 0,
+          "unique_oov_tokens": 0,
+          "oov_pct": 0.0,
+          "oracle_tau_cap_k5": 5.655,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": []
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 0,
+          "unique_oov_tokens": 0,
+          "oov_pct": 0.0,
+          "oracle_tau_cap_k5": 5.768,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": []
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 0,
+          "unique_oov_tokens": 0,
+          "oov_pct": 0.0,
+          "oracle_tau_cap_k5": 5.933,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": []
+        }
+      }
+    },
+    {
+      "repo_id": "Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT",
+      "hf_sha": "6f3a17f1c6bedb2425406702119a8f727b21ded8",
+      "downloads_30d": 0,
+      "tokenizer_id": "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 1169,
+          "unique_oov_tokens": 692,
+          "oov_pct": 8.302,
+          "oracle_tau_cap_k5": 4.633,
+          "oov_after_top256_remap_pct": 3.096,
+          "top_dropped_tokens": [
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.94
+            },
+            {
+              "id": 15743,
+              "text": "'_stats'",
+              "count": 9,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 21048,
+              "text": "'_rank'",
+              "count": 9,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 39917,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 10319,
+              "text": "'etailed'",
+              "count": 8,
+              "share_of_oov_pct": 0.68
+            },
+            {
+              "id": 43590,
+              "text": "'species'",
+              "count": 7,
+              "share_of_oov_pct": 0.6
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 1169,
+          "unique_oov_tokens": 692,
+          "oov_pct": 7.017,
+          "oracle_tau_cap_k5": 4.689,
+          "oov_after_top256_remap_pct": 2.617,
+          "top_dropped_tokens": [
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 1.11
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.94
+            },
+            {
+              "id": 15743,
+              "text": "'_stats'",
+              "count": 9,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 21048,
+              "text": "'_rank'",
+              "count": 9,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 39917,
+              "text": "'hotel'",
+              "count": 9,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 10319,
+              "text": "'etailed'",
+              "count": 8,
+              "share_of_oov_pct": 0.68
+            },
+            {
+              "id": 43590,
+              "text": "'species'",
+              "count": 7,
+              "share_of_oov_pct": 0.6
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 2521,
+          "unique_oov_tokens": 841,
+          "oov_pct": 10.223,
+          "oracle_tau_cap_k5": 4.513,
+          "oov_after_top256_remap_pct": 2.372,
+          "top_dropped_tokens": [
+            {
+              "id": 4492,
+              "text": "'method'",
+              "count": 403,
+              "share_of_oov_pct": 15.99
+            },
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 15.87
+            },
+            {
+              "id": 16297,
+              "text": "'tools'",
+              "count": 400,
+              "share_of_oov_pct": 15.87
+            },
+            {
+              "id": 45065,
+              "text": "'.calculate'",
+              "count": 13,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.44
+            },
+            {
+              "id": 15743,
+              "text": "'_stats'",
+              "count": 9,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 21048,
+              "text": "'_rank'",
+              "count": 9,
+              "share_of_oov_pct": 0.36
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 4022,
+          "unique_oov_tokens": 1729,
+          "oov_pct": 9.29,
+          "oracle_tau_cap_k5": 4.622,
+          "oov_after_top256_remap_pct": 5.557,
+          "top_dropped_tokens": [
+            {
+              "id": 5445,
+              "text": "'_config'",
+              "count": 26,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 16534,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 17752,
+              "text": "'[str'",
+              "count": 21,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 8901,
+              "text": "'_filter'",
+              "count": 18,
+              "share_of_oov_pct": 0.45
+            },
+            {
+              "id": 19155,
+              "text": "'[int'",
+              "count": 16,
+              "share_of_oov_pct": 0.4
+            },
+            {
+              "id": 8033,
+              "text": "'.assertEqual'",
+              "count": 14,
+              "share_of_oov_pct": 0.35
+            },
+            {
+              "id": 9791,
+              "text": "'_func'",
+              "count": 14,
+              "share_of_oov_pct": 0.35
+            },
+            {
+              "id": 99088,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.35
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "Sudhendra/Llama-3.3-70B-EAGLE3-Coding-JIT",
+      "hf_sha": "cb0036d3524eae65ea1aca2936b60af3a827dcec",
+      "downloads_30d": 0,
+      "tokenizer_id": "RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic",
+      "target_vocab_size": 128256,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 128256B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14081,
+          "oov_tokens": 1370,
+          "unique_oov_tokens": 677,
+          "oov_pct": 9.729,
+          "oracle_tau_cap_k5": 4.623,
+          "oov_after_top256_remap_pct": 2.99,
+          "top_dropped_tokens": [
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 12.99
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 1.31
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.95
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.95
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.8
+            },
+            {
+              "id": 94942,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.73
+            },
+            {
+              "id": 21048,
+              "text": "'_rank'",
+              "count": 9,
+              "share_of_oov_pct": 0.66
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16660,
+          "oov_tokens": 2790,
+          "unique_oov_tokens": 678,
+          "oov_pct": 16.747,
+          "oracle_tau_cap_k5": 3.619,
+          "oov_after_top256_remap_pct": 2.533,
+          "top_dropped_tokens": [
+            {
+              "id": 14506,
+              "text": "'tool'",
+              "count": 800,
+              "share_of_oov_pct": 28.67
+            },
+            {
+              "id": 89963,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 14.34
+            },
+            {
+              "id": 13107,
+              "text": "'}}</'",
+              "count": 399,
+              "share_of_oov_pct": 14.3
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.47
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.47
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.43
+            },
+            {
+              "id": 40766,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.39
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24660,
+          "oov_tokens": 2543,
+          "unique_oov_tokens": 826,
+          "oov_pct": 10.312,
+          "oracle_tau_cap_k5": 4.721,
+          "oov_after_top256_remap_pct": 2.311,
+          "top_dropped_tokens": [
+            {
+              "id": 30514,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 15.73
+            },
+            {
+              "id": 16297,
+              "text": "'tools'",
+              "count": 400,
+              "share_of_oov_pct": 15.73
+            },
+            {
+              "id": 76642,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 8.69
+            },
+            {
+              "id": 32075,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 7.0
+            },
+            {
+              "id": 13427,
+              "text": "'_location'",
+              "count": 18,
+              "share_of_oov_pct": 0.71
+            },
+            {
+              "id": 42820,
+              "text": "'years'",
+              "count": 13,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 35810,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 84660,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.47
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43295,
+          "oov_tokens": 2535,
+          "unique_oov_tokens": 1282,
+          "oov_pct": 5.855,
+          "oracle_tau_cap_k5": 5.088,
+          "oov_after_top256_remap_pct": 3.238,
+          "top_dropped_tokens": [
+            {
+              "id": 99088,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.55
+            },
+            {
+              "id": 17784,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.43
+            },
+            {
+              "id": 8317,
+              "text": "'(u'",
+              "count": 10,
+              "share_of_oov_pct": 0.39
+            },
+            {
+              "id": 4175,
+              "text": "'vec'",
+              "count": 10,
+              "share_of_oov_pct": 0.39
+            },
+            {
+              "id": 71009,
+              "text": "'(eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.39
+            },
+            {
+              "id": 9116,
+              "text": "' eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.39
+            },
+            {
+              "id": 12212,
+              "text": "'_step'",
+              "count": 9,
+              "share_of_oov_pct": 0.36
+            },
+            {
+              "id": 16141,
+              "text": "'xD'",
+              "count": 8,
+              "share_of_oov_pct": 0.32
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "AngelSlim/Qwen3-1.7B_eagle3",
+      "hf_sha": "94441b48acc5804677ae12259617c83323b543a9",
+      "downloads_30d": 55123,
+      "tokenizer_id": "Qwen/Qwen3-1.7B",
+      "target_vocab_size": 151936,
+      "draft_vocab_size": 32000,
+      "pruned": true,
+      "extract_method": "pytorch_bin_download(t2d)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14779,
+          "oov_tokens": 1131,
+          "unique_oov_tokens": 551,
+          "oov_pct": 7.653,
+          "oracle_tau_cap_k5": 4.863,
+          "oov_after_top256_remap_pct": 1.996,
+          "top_dropped_tokens": [
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 15.74
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 1.06
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.97
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.88
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.8
+            },
+            {
+              "id": 76340,
+              "text": "'_near'",
+              "count": 8,
+              "share_of_oov_pct": 0.71
+            },
+            {
+              "id": 63609,
+              "text": "'annual'",
+              "count": 8,
+              "share_of_oov_pct": 0.71
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 15579,
+          "oov_tokens": 1931,
+          "unique_oov_tokens": 553,
+          "oov_pct": 12.395,
+          "oracle_tau_cap_k5": 4.265,
+          "oov_after_top256_remap_pct": 1.906,
+          "top_dropped_tokens": [
+            {
+              "id": 151657,
+              "text": "'<tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 20.71
+            },
+            {
+              "id": 151658,
+              "text": "'</tool_call>'",
+              "count": 400,
+              "share_of_oov_pct": 20.71
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 9.22
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.62
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.52
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.47
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 26050,
+          "oov_tokens": 1751,
+          "unique_oov_tokens": 552,
+          "oov_pct": 6.722,
+          "oracle_tau_cap_k5": 4.909,
+          "oov_after_top256_remap_pct": 1.136,
+          "top_dropped_tokens": [
+            {
+              "id": 29414,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 22.84
+            },
+            {
+              "id": 75542,
+              "text": "'}}}'",
+              "count": 221,
+              "share_of_oov_pct": 12.62
+            },
+            {
+              "id": 30975,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 10.17
+            },
+            {
+              "id": 83560,
+              "text": "'sports'",
+              "count": 12,
+              "share_of_oov_pct": 0.69
+            },
+            {
+              "id": 39666,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 0.63
+            },
+            {
+              "id": 93842,
+              "text": "'diet'",
+              "count": 10,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 11509,
+              "text": "'useum'",
+              "count": 10,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 45410,
+              "text": "'California'",
+              "count": 9,
+              "share_of_oov_pct": 0.51
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43639,
+          "oov_tokens": 1945,
+          "unique_oov_tokens": 956,
+          "oov_pct": 4.457,
+          "oracle_tau_cap_k5": 5.277,
+          "oov_after_top256_remap_pct": 2.092,
+          "top_dropped_tokens": [
+            {
+              "id": 16142,
+              "text": "'_lib'",
+              "count": 23,
+              "share_of_oov_pct": 1.18
+            },
+            {
+              "id": 73377,
+              "text": "' empowerment'",
+              "count": 15,
+              "share_of_oov_pct": 0.77
+            },
+            {
+              "id": 97988,
+              "text": "'ynet'",
+              "count": 14,
+              "share_of_oov_pct": 0.72
+            },
+            {
+              "id": 17333,
+              "text": "' tm'",
+              "count": 11,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 77592,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 0.57
+            },
+            {
+              "id": 69909,
+              "text": "'(eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 8939,
+              "text": "' eq'",
+              "count": 10,
+              "share_of_oov_pct": 0.51
+            },
+            {
+              "id": 16813,
+              "text": "'(Exception'",
+              "count": 9,
+              "share_of_oov_pct": 0.46
+            }
+          ]
+        }
+      }
+    },
+    {
+      "repo_id": "RedHatAI/gpt-oss-20b-speculator.eagle3",
+      "hf_sha": "c2825cb49c32649bab8fb012df38df50a0a43db1",
+      "downloads_30d": 5739,
+      "tokenizer_id": "openai/gpt-oss-20b",
+      "target_vocab_size": 201088,
+      "draft_vocab_size": 64000,
+      "pruned": true,
+      "extract_method": "safetensors_range(t2d, 201088B)",
+      "formats": {
+        "bfcl_native_json": {
+          "total_tokens": 14126,
+          "oov_tokens": 371,
+          "unique_oov_tokens": 115,
+          "oov_pct": 2.626,
+          "oracle_tau_cap_k5": 5.414,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": [
+            {
+              "id": 57612,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 47.98
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 3.5
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 2.96
+            },
+            {
+              "id": 101651,
+              "text": "'_cards'",
+              "count": 7,
+              "share_of_oov_pct": 1.89
+            },
+            {
+              "id": 197327,
+              "text": "'_population'",
+              "count": 5,
+              "share_of_oov_pct": 1.35
+            },
+            {
+              "id": 150737,
+              "text": "'_future'",
+              "count": 5,
+              "share_of_oov_pct": 1.35
+            },
+            {
+              "id": 141542,
+              "text": "'_quality'",
+              "count": 4,
+              "share_of_oov_pct": 1.08
+            },
+            {
+              "id": 154684,
+              "text": "'_booking'",
+              "count": 4,
+              "share_of_oov_pct": 1.08
+            }
+          ]
+        },
+        "bfcl_xml_tool_call": {
+          "total_tokens": 16704,
+          "oov_tokens": 593,
+          "unique_oov_tokens": 115,
+          "oov_pct": 3.55,
+          "oracle_tau_cap_k5": 5.281,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": [
+            {
+              "id": 163633,
+              "text": "'>{\"'",
+              "count": 400,
+              "share_of_oov_pct": 67.45
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 2.19
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 1.85
+            },
+            {
+              "id": 101651,
+              "text": "'_cards'",
+              "count": 7,
+              "share_of_oov_pct": 1.18
+            },
+            {
+              "id": 197327,
+              "text": "'_population'",
+              "count": 5,
+              "share_of_oov_pct": 0.84
+            },
+            {
+              "id": 150737,
+              "text": "'_future'",
+              "count": 5,
+              "share_of_oov_pct": 0.84
+            },
+            {
+              "id": 141542,
+              "text": "'_quality'",
+              "count": 4,
+              "share_of_oov_pct": 0.67
+            },
+            {
+              "id": 154684,
+              "text": "'_booking'",
+              "count": 4,
+              "share_of_oov_pct": 0.67
+            }
+          ]
+        },
+        "mcp_jsonrpc": {
+          "total_tokens": 24925,
+          "oov_tokens": 771,
+          "unique_oov_tokens": 116,
+          "oov_pct": 3.093,
+          "oracle_tau_cap_k5": 5.243,
+          "oov_after_top256_remap_pct": 0.0,
+          "top_dropped_tokens": [
+            {
+              "id": 64071,
+              "text": "'rpc'",
+              "count": 400,
+              "share_of_oov_pct": 51.88
+            },
+            {
+              "id": 57612,
+              "text": "'\"}}'",
+              "count": 178,
+              "share_of_oov_pct": 23.09
+            },
+            {
+              "id": 77722,
+              "text": "'_currency'",
+              "count": 13,
+              "share_of_oov_pct": 1.69
+            },
+            {
+              "id": 96187,
+              "text": "'_velocity'",
+              "count": 11,
+              "share_of_oov_pct": 1.43
+            },
+            {
+              "id": 101651,
+              "text": "'_cards'",
+              "count": 7,
+              "share_of_oov_pct": 0.91
+            },
+            {
+              "id": 197327,
+              "text": "'_population'",
+              "count": 5,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 150737,
+              "text": "'_future'",
+              "count": 5,
+              "share_of_oov_pct": 0.65
+            },
+            {
+              "id": 141542,
+              "text": "'_quality'",
+              "count": 4,
+              "share_of_oov_pct": 0.52
+            }
+          ]
+        },
+        "coding_diffs": {
+          "total_tokens": 43494,
+          "oov_tokens": 959,
+          "unique_oov_tokens": 463,
+          "oov_pct": 2.205,
+          "oracle_tau_cap_k5": 5.59,
+          "oov_after_top256_remap_pct": 0.476,
+          "top_dropped_tokens": [
+            {
+              "id": 137731,
+              "text": "' initializes'",
+              "count": 13,
+              "share_of_oov_pct": 1.36
+            },
+            {
+              "id": 153663,
+              "text": "'.books'",
+              "count": 11,
+              "share_of_oov_pct": 1.15
+            },
+            {
+              "id": 30178,
+              "text": "'(Exception'",
+              "count": 9,
+              "share_of_oov_pct": 0.94
+            },
+            {
+              "id": 77034,
+              "text": "'Px'",
+              "count": 8,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 142925,
+              "text": "'_segments'",
+              "count": 8,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 151032,
+              "text": "'ynet'",
+              "count": 8,
+              "share_of_oov_pct": 0.83
+            },
+            {
+              "id": 73140,
+              "text": "'(wx'",
+              "count": 7,
+              "share_of_oov_pct": 0.73
+            },
+            {
+              "id": 192303,
+              "text": "' Ix'",
+              "count": 7,
+              "share_of_oov_pct": 0.73
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "skipped_repos": []
+}
