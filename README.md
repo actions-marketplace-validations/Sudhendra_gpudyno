@@ -4,11 +4,16 @@
   <a href="https://pypi.org/project/gpudyno/"><img src="https://img.shields.io/pypi/v/gpudyno?color=5ca8d8" alt="PyPI" height="20"></a>
   <a href="https://github.com/Sudhendra/gpudyno/actions/workflows/ci.yml"><img src="https://github.com/Sudhendra/gpudyno/actions/workflows/ci.yml/badge.svg" alt="CI" height="20"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 License" height="20"></a>
+  <a href="https://glama.ai/mcp/servers/Sudhendra/gpudyno"><img src="https://glama.ai/mcp/servers/Sudhendra/gpudyno/badges/score.svg" alt="Glama MCP Server" height="20"></a>
+  <a href="https://www.tensorblock.co/mcp/servers/github-sudhendra-gpudyno-cd36a051"><img src="https://mcp-index.tensorblock.co/v1/servers/github-sudhendra-gpudyno-cd36a051/badge.svg" alt="Indexed on TensorBlock MCP Index" height="20"></a>
+  <a href="https://mcpservers.org/servers/sudhendra/gpudyno"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org" height="20"></a>
+  <a href="https://mcptry.com/servers/io.github.Sudhendra/gpudyno"><img src="https://mcptry.com/badge/io.github.Sudhendra/gpudyno" alt="mcptry" height="20"></a>
+  <a href="https://serverdex.io/server/io-github-sudhendra-gpudyno?utm_source=badge"><img src="https://serverdex.io/brand/badge.svg" alt="Listed on Serverdex" height="20"></a>
 </p>
 
 **Zero-patch EAGLE-3 draft vocab remapping and single-GPU workload adaptation for stock SGLang.**
 
-Official EAGLE-3 draft checkpoints trim the target vocabulary down to a static 32,000 tokens selected from generic chat corpora. On unseen JSON/tool-calling traffic, [`yuhuili/EAGLE3-LLaMA3.3-Instruct-70B`](https://huggingface.co/yuhuili/EAGLE3-LLaMA3.3-Instruct-70B) leaves **24.93% of target tokens out of vocabulary (`P_draft = 0`)**, making it slower than SGLang's CPU N-gram lookup (`79.6` vs `99.6 tok/s`).
+Official EAGLE-3 draft checkpoints trim the target vocabulary down to a static 32,000 tokens selected from generic chat corpora. On [`yuhuili/EAGLE3-LLaMA3.3-Instruct-70B`](https://huggingface.co/yuhuili/EAGLE3-LLaMA3.3-Instruct-70B), that static chat vocabulary drops **11.2% of target tokens on native untagged JSON** and collapses to **23-25% OOV (`P_draft = 0`)** whenever an agent harness uses custom XML/wrapper tags such as `<tool_call>...</tool_call>` (on unseen `<tool_call>` JSON traffic, `24.93%` OOV makes Official EAGLE-3 slower than SGLang's CPU N-gram lookup: `79.6` vs `99.6 tok/s`).
 
 `gpudyno jit` swaps cold slots inside the existing `d2t` / `t2d` buffers for your workload's high-frequency OOV tokens (warm-started from the frozen target `lm_head`) and runs 3 epochs of TTT unrolled KL adaptation with a base-drafter KL anchor on a single GPU. Output checkpoints use standard `LlamaForCausalLMEagle3` `safetensors` and load in unmodified SGLang with zero inference overhead.
 
@@ -18,7 +23,7 @@ Official EAGLE-3 draft checkpoints trim the target vocabulary down to a static 3
 
 | Checkpoint | Target Model | Workload | Result vs Official EAGLE-3 (1x H200 SXM) | Top-5 KL vs Stock | MT-Bench OOD Retention |
 | :--- | :--- | :--- | :--- | ---: | ---: |
-| [`Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT`](https://huggingface.co/Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT) | `Llama-3.3-70B-Instruct` (FP8/BF16) | JSON / tool-calling (`~32 tok/call`) | **`177.7 tok/s`** (`+123.3%` vs best-K, `+78.5%` vs N-gram, `5.34x` TPOT vs Stock; OOV `24.93% -> 0.44%`) | `0.00535` | `101.1%` |
+| [`Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT`](https://huggingface.co/Sudhendra/Llama-3.3-70B-EAGLE3-JSON-JIT) | `Llama-3.3-70B-Instruct` (FP8/BF16) | XML-tagged JSON tool-calling (`<tool_call>`, `~32 tok/call`) | **`177.7 tok/s`** (`+123.3%` vs best-K, `+78.5%` vs N-gram, `5.34x` TPOT vs Stock; `<tool_call>` OOV `24.93% -> 0.44%`) | `0.00535` | `101.1%` |
 | [`Sudhendra/Llama-3.3-70B-EAGLE3-Coding-JIT`](https://huggingface.co/Sudhendra/Llama-3.3-70B-EAGLE3-Coding-JIT) | `Llama-3.3-70B-Instruct` (FP8/BF16) | Coding (`~200-240 tok/req`) | **`1,795 tok/s` at `c=32`** (`+31-34%` at `c=4-8`, `+23.9%` at `c=32`; `153.8 tok/s` at `c=1`) | `0.00779` | `108.3%` |
 
 Run directly on unmodified SGLang:
@@ -59,7 +64,7 @@ Higher acceptance length (`tau = 3.94-4.18` vs `3.17-3.37`) converts fixed targe
 
 ![Static 32k EAGLE-3 OOV Tax and Adaptation Scaling](docs/assets/m3_h200_oov_and_scaling_70b.png)
 
-### 2. Unseen JSON Tool-Use (`40` prompts, `0` schema overlap, `~31-33 tok/call`)
+### 2. Unseen XML-Tagged JSON Tool-Use (`<tool_call>`, `40` prompts, `0` schema overlap, `~31-33 tok/call`)
 
 | Arm | Throughput (`c=1`) | p50 TPOT | Mean `tau` | Unseen Holdout OOV | vs Official Best-K | Cost / 1M Tok |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -69,7 +74,14 @@ Higher acceptance length (`tau = 3.94-4.18` vs `3.17-3.37`) converts fixed targe
 | **`gpudyno` (`N=1200`, `K=5`)** | **`154.5 tok/s`** | **`4.48 ms`** | **`4.39`** | **`0.44%`** | **`+94.1%`** | **`$8.97`** |
 | **`gpudyno` (`N=1200`, `K=7`)** | **`177.7 tok/s`** | **`3.60 ms`** | **`5.37`** | **`0.44%`** | **`+123.3%`** | **`$7.80`** |
 
-Remapping only `160 / 32,000` cold draft slots (`0.5%`) reduced unseen holdout OOV **56.7x** (`24.93% -> 0.44%`).
+Remapping only `160 / 32,000` cold draft slots (`0.5%`) reduced unseen `<tool_call>` holdout OOV **56.7x** (`24.93% -> 0.44%`).
+
+**External OOV Attribution Audit (400 BFCL v3 simple function-calling answers):** To separate custom wrapper-tag OOV from untagged native JSON OOV, an independent token-level audit evaluated both checkpoints on 400 unseen BFCL v3 function calls:
+
+| BFCL v3 Format (`400` simple calls) | Official EAGLE-3 70B OOV | `gpudyno` JSON-JIT OOV | Attribution Note |
+| :--- | ---: | ---: | :--- |
+| XML-tagged JSON (`<tool_call>{...}</tool_call>`) | `23.25%` | `7.00%` | Top 4 wrapper tokens (`13735='_call'`, `14506='tool'`, `89963='>{"'`, `13107='}}</'`) account for **`91.95%`** (`2,398 / 2,608`) of recovered OOV tokens. |
+| Native untagged Llama JSON (no `<tool_call>` tags) | `11.22%` | `8.34%` | Static 32k chat pruning still drops `11.22%` on untagged JSON; training directly on your untagged production traces recovers your domain keys. |
 
 ### 3. Single-Stream Coding Scaling Curve (`40` unseen prompts, `~240 tok/req`)
 
@@ -140,7 +152,7 @@ gpudyno jit swap --proxy http://127.0.0.1:8080 --to http://127.0.0.1:30002 --lab
 - **Engine verification:** Silicon-verified on SGLang. Exported weights use standard `LlamaForCausalLMEagle3` `safetensors`, but live vLLM serving has not yet been benchmarked.
 - **Adaptation mode:** Off-path batch adaptation (run periodically/nightly on 1 spare GPU, ~15-35 min for 70B). Not yet an in-engine continuous hidden-state streaming trainer.
 - **Context length:** 70B experiments trained at `max_seq_len=640`; long-context (8k-32k) repository editing and RAG have not been benchmarked yet.
-- **JSON completion length:** JSON tool-use numbers reflect realistic single-turn function calls (`~31-33` output tokens).
+- **JSON format and completion length:** The `24.93% -> 0.44%` OOV drop and `177.7 tok/s` JSON benchmark reflect short single-turn XML-tagged tool calls (`<tool_call>{...}</tool_call>`, `~31-33` output tokens). On untagged native JSON (BFCL v3), official EAGLE-3 OOV is `11.22%` vs `8.34%` for this checkpoint; adapt directly on untagged traces if your harness does not emit `<tool_call>` wrappers.
 
 ---
 

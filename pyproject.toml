@@ -1,7 +1,7 @@
 [project]
 name = "gpudyno"
-version = "0.4.1"
-description = "Predict GPU latency, VRAM, and Speed-of-Light headroom on your CPU before renting a GPU."
+version = "0.5.0"
+description = "Zero-patch EAGLE-3 draft vocab remapping, single-GPU workload adaptation, and CPU GPU-performance preflight for SGLang/vLLM."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
